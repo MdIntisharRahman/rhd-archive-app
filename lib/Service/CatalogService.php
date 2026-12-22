@@ -217,7 +217,7 @@ class CatalogService {
 			$this->db->commit();
 		} catch (\Throwable $e) {
 			$this->db->rollBack();
-			$this->logger->error('Failed to seed RHD catalog tables: ' . $e->getMessage(), ['app' => 'rhd_bridge_archive']);
+			$this->logger->error('Failed to seed RHD catalog tables: ' . $e->getMessage(), ['app' => 'rhd_bridge_archive_entry_app']);
 			throw new RuntimeException('Failed to initialize RHD reference catalog: ' . $e->getMessage(), 0, $e);
 		}
 	}

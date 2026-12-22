@@ -27,7 +27,7 @@ class PageController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function index(): TemplateResponse {
-		Util::addScript(Application::APP_ID, 'rhd_bridge_archive-search');
+		Util::addScript(Application::APP_ID, 'rhd_bridge_archive_entry_app-search');
 
 		$isAdmin = $this->userId !== null && $this->groupManager->isAdmin($this->userId);
 		$this->initialStateService->provideInitialState('user_context', [

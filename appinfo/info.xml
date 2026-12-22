@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
-    <id>rhd_bridge_archive</id>
+    <id>rhd_bridge_archive_entry_app</id>
     <name>RHD Bridge Archive</name>
     <summary>Structured Bridge Design Archive provisioning, metadata indexing, RBAC search, and OCS integration for RHD.</summary>
     <description><![CDATA[

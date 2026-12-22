@@ -1,4 +1,4 @@
-# `rhd_bridge_archive` — RHD Bridge Design Archive Nextcloud App
+# `rhd_bridge_archive_entry_app` — RHD Bridge Design Archive Nextcloud App
 
 Production-ready custom Nextcloud application (Nextcloud 29–35+, PHP 8.1+, PostgreSQL 16, Vue 3 + `@nextcloud/vue` v9 + `@nextcloud/files` v4) for the Roads and Highways Department (RHD) Bridge Design Archive.
 
@@ -24,27 +24,27 @@ Production-ready custom Nextcloud application (Nextcloud 29–35+, PHP 8.1+, Pos
 ## Local Build
 
 ```bash
-cd rhd_bridge_archive
+cd rhd_bridge_archive_entry_app
 npm install
 npm run build
 ```
 
-Compiled ES module bundles are written to `js/rhd_bridge_archive-main.mjs` and `js/rhd_bridge_archive-search.mjs`.
+Compiled ES module bundles are written to `js/rhd_bridge_archive_entry_app-main.mjs` and `js/rhd_bridge_archive_entry_app-search.mjs`.
 
 ## Docker Deployment (Nextcloud + PostgreSQL 16)
 
-1. Copy the compiled `rhd_bridge_archive/` directory into your Nextcloud container's custom apps volume:
+1. Copy the compiled `rhd_bridge_archive_entry_app/` directory into your Nextcloud container's custom apps volume:
 
 ```bash
-cp -r rhd_bridge_archive /path/to/nextcloud/custom_apps/rhd_bridge_archive
-chown -R 33:33 /path/to/nextcloud/custom_apps/rhd_bridge_archive
+cp -r rhd_bridge_archive_entry_app /path/to/nextcloud/custom_apps/rhd_bridge_archive_entry_app
+chown -R 33:33 /path/to/nextcloud/custom_apps/rhd_bridge_archive_entry_app
 ```
 
 2. Enable the app and run the PostgreSQL migration inside the Nextcloud container:
 
 ```bash
-docker exec -u www-data nextcloud php occ app:enable rhd_bridge_archive
-docker exec -u www-data nextcloud php occ migrations:status rhd_bridge_archive
+docker exec -u www-data nextcloud php occ app:enable rhd_bridge_archive_entry_app
+docker exec -u www-data nextcloud php occ migrations:status rhd_bridge_archive_entry_app
 ```
 
 3. Verify external storage mounts match the expected names:
@@ -55,8 +55,8 @@ docker exec -u www-data nextcloud php occ migrations:status rhd_bridge_archive
 
 ```bash
 # Enable strict guard (blocks raw manual folder creation above leaf folders)
-docker exec -u www-data nextcloud php occ config:app:set rhd_bridge_archive enforce_guard --value=1
+docker exec -u www-data nextcloud php occ config:app:set rhd_bridge_archive_entry_app enforce_guard --value=1
 
 # Disable guard
-docker exec -u www-data nextcloud php occ config:app:set rhd_bridge_archive enforce_guard --value=0
+docker exec -u www-data nextcloud php occ config:app:set rhd_bridge_archive_entry_app enforce_guard --value=0
 ```

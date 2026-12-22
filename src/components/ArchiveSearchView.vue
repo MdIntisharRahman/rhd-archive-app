@@ -259,7 +259,7 @@ const buildQueryParams = (targetPage = null) => {
 
 const loadCatalog = async () => {
 	try {
-		const res = await axios.get(generateUrl('/apps/rhd_bridge_archive/api/catalog'))
+		const res = await axios.get(generateUrl('/apps/rhd_bridge_archive_entry_app/api/catalog'))
 		catalog.value = res.data || { zones: [], roads: [], dropdowns: {} }
 		isAdmin.value = Boolean(res.data?.is_admin)
 	} catch (err) {
@@ -271,7 +271,7 @@ const runSearch = async (targetPage = 1) => {
 	loading.value = true
 	errorMsg.value = ''
 	try {
-		const res = await axios.get(generateUrl('/apps/rhd_bridge_archive/api/search'), {
+		const res = await axios.get(generateUrl('/apps/rhd_bridge_archive_entry_app/api/search'), {
 			params: buildQueryParams(targetPage),
 		})
 		const data = res.data || {}
@@ -295,7 +295,7 @@ const resetFilters = () => {
 
 const downloadCsv = () => {
 	const params = new URLSearchParams(buildQueryParams(null))
-	const base = generateUrl('/apps/rhd_bridge_archive/api/export')
+	const base = generateUrl('/apps/rhd_bridge_archive_entry_app/api/export')
 	const url = params.toString() ? `${base}?${params.toString()}` : base
 	window.location.assign(url)
 }

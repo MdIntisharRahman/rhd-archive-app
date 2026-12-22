@@ -18,7 +18,7 @@ use OCP\IConfig;
  * archive roots above the final leaf folders, steering users to "+ New -> New Bridge Archive Entry".
  *
  * Disabled by default. Enable via:
- *   php occ config:app:set rhd_bridge_archive enforce_guard --value=1
+ *   php occ config:app:set rhd_bridge_archive_entry_app enforce_guard --value=1
  *
  * @template-implements IEventListener<BeforeNodeCreatedEvent>
  */

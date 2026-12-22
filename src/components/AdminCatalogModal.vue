@@ -294,12 +294,12 @@ const runMutation = async (fn, successMsg) => {
 }
 
 const submitZone = () => runMutation(async () => {
-	await axios.post(generateUrl('/apps/rhd_bridge_archive/api/admin/catalog/zone'), newZone.value)
+	await axios.post(generateUrl('/apps/rhd_bridge_archive_entry_app/api/admin/catalog/zone'), newZone.value)
 	newZone.value = { name: '', code: '' }
 }, 'Zone added to RHD catalog.')
 
 const submitCircle = () => runMutation(async () => {
-	await axios.post(generateUrl('/apps/rhd_bridge_archive/api/admin/catalog/circle'), {
+	await axios.post(generateUrl('/apps/rhd_bridge_archive_entry_app/api/admin/catalog/circle'), {
 		...newCircle.value,
 		zone_id: Number(newCircle.value.zone_id),
 	})
@@ -307,7 +307,7 @@ const submitCircle = () => runMutation(async () => {
 }, 'Circle added to RHD catalog.')
 
 const submitDivision = () => runMutation(async () => {
-	await axios.post(generateUrl('/apps/rhd_bridge_archive/api/admin/catalog/division'), {
+	await axios.post(generateUrl('/apps/rhd_bridge_archive_entry_app/api/admin/catalog/division'), {
 		...newDivision.value,
 		circle_id: Number(newDivision.value.circle_id),
 	})
@@ -315,7 +315,7 @@ const submitDivision = () => runMutation(async () => {
 }, 'Division added to RHD catalog.')
 
 const submitRoad = () => runMutation(async () => {
-	await axios.post(generateUrl('/apps/rhd_bridge_archive/api/admin/catalog/road'), {
+	await axios.post(generateUrl('/apps/rhd_bridge_archive_entry_app/api/admin/catalog/road'), {
 		road_class: newRoad.value.road_class,
 		road_number: newRoad.value.road_number,
 		road_name: newRoad.value.road_name,
@@ -325,7 +325,7 @@ const submitRoad = () => runMutation(async () => {
 }, 'Road Number added to RHD catalog.')
 
 const submitDropdown = () => runMutation(async () => {
-	await axios.post(generateUrl('/apps/rhd_bridge_archive/api/admin/catalog/dropdown'), newDropdown.value)
+	await axios.post(generateUrl('/apps/rhd_bridge_archive_entry_app/api/admin/catalog/dropdown'), newDropdown.value)
 	newDropdown.value = { category: newDropdown.value.category, value: '', label: '' }
 }, 'Dropdown option added to RHD catalog.')
 
@@ -334,7 +334,7 @@ const deactivate = (type, id, label) => {
 		return
 	}
 	runMutation(async () => {
-		await axios.delete(generateUrl(`/apps/rhd_bridge_archive/api/admin/catalog/${type}/${id}`))
+		await axios.delete(generateUrl(`/apps/rhd_bridge_archive_entry_app/api/admin/catalog/${type}/${id}`))
 	}, `Removed "${label}" from active catalog.`)
 }
 </script>

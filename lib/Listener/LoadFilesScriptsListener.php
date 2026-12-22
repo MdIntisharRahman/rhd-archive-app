@@ -20,6 +20,6 @@ class LoadFilesScriptsListener implements IEventListener {
 		if (!($event instanceof LoadAdditionalScriptsEvent)) {
 			return;
 		}
-		Util::addScript(Application::APP_ID, 'rhd_bridge_archive-main');
+		Util::addScript(Application::APP_ID, 'rhd_bridge_archive_entry_app-main');
 	}
 }

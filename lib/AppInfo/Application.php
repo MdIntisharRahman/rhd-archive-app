@@ -17,7 +17,7 @@ use OCP\INavigationManager;
 use OCP\IURLGenerator;
 
 class Application extends App implements IBootstrap {
-	public const APP_ID = 'rhd_bridge_archive';
+	public const APP_ID = 'rhd_bridge_archive_entry_app';
 
 	public function __construct(array $urlParams = []) {
 		parent::__construct(self::APP_ID, $urlParams);

@@ -326,10 +326,10 @@ const destinationPreview = computed(() => {
 onMounted(async () => {
 	try {
 		const [ctxRes, catRes] = await Promise.all([
-			axios.get(generateUrl('/apps/rhd_bridge_archive/api/context'), {
+			axios.get(generateUrl('/apps/rhd_bridge_archive_entry_app/api/context'), {
 				params: { current_path: props.currentPath },
 			}),
-			axios.get(generateUrl('/apps/rhd_bridge_archive/api/catalog')),
+			axios.get(generateUrl('/apps/rhd_bridge_archive_entry_app/api/catalog')),
 		])
 
 		catalog.value = catRes.data || { zones: [], roads: [], dropdowns: {} }
@@ -376,7 +376,7 @@ const handleCheckAndCreate = async () => {
 	submitting.value = true
 	try {
 		const checkRes = await axios.post(
-			generateUrl('/apps/rhd_bridge_archive/api/check'),
+			generateUrl('/apps/rhd_bridge_archive_entry_app/api/check'),
 			buildPayloadFields(),
 		)
 		checkResult.value = checkRes.data
@@ -441,7 +441,7 @@ const executeCommit = async (resolution, phaseNumber) => {
 	}
 
 	const res = await axios.post(
-		generateUrl('/apps/rhd_bridge_archive/api/commit'),
+		generateUrl('/apps/rhd_bridge_archive_entry_app/api/commit'),
 		fd,
 		{
 			headers: { 'Content-Type': 'multipart/form-data' },

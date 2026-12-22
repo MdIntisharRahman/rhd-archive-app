@@ -19,7 +19,7 @@ use Throwable;
 /**
  * Authenticated OCS v2 API for external integration with acqform.rhdbridge.com.
  *
- * Base URL: /ocs/v2.php/apps/rhd_bridge_archive/api/v1/
+ * Base URL: /ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/
  * Auth: HTTP Basic Auth (acqform_svc + Nextcloud App Password) + Header `OCS-APIRequest: true`
  */
 class OcsArchiveController extends OCSController {
@@ -33,7 +33,7 @@ class OcsArchiveController extends OCSController {
 	}
 
 	/**
-	 * POST /ocs/v2.php/apps/rhd_bridge_archive/api/v1/check
+	 * POST /ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/check
 	 */
 	#[NoAdminRequired]
 	public function check(): DataResponse {
@@ -56,7 +56,7 @@ class OcsArchiveController extends OCSController {
 	}
 
 	/**
-	 * POST /ocs/v2.php/apps/rhd_bridge_archive/api/v1/commit
+	 * POST /ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/commit
 	 */
 	#[NoAdminRequired]
 	public function commit(): DataResponse {
@@ -80,7 +80,7 @@ class OcsArchiveController extends OCSController {
 	}
 
 	/**
-	 * GET /ocs/v2.php/apps/rhd_bridge_archive/api/v1/search
+	 * GET /ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/search
 	 */
 	#[NoAdminRequired]
 	public function search(): DataResponse {

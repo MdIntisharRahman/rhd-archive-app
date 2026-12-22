@@ -1,6 +1,6 @@
 # External Integration Guide: `acqform.rhdbridge.com` OCS v2 API
 
-The `rhd_bridge_archive` app exposes authenticated Nextcloud **OCS v2** endpoints so the `acqform.rhdbridge.com` backend can check, provision, upload files to, and search the RHD Bridge Design Archive using HTTP Basic Auth (no browser CSRF token required).
+The `rhd_bridge_archive_entry_app` app exposes authenticated Nextcloud **OCS v2** endpoints so the `acqform.rhdbridge.com` backend can check, provision, upload files to, and search the RHD Bridge Design Archive using HTTP Basic Auth (no browser CSRF token required).
 
 ## Authentication Setup
 
@@ -15,7 +15,7 @@ The `rhd_bridge_archive` app exposes authenticated Nextcloud **OCS v2** endpoint
 
 Base URL:
 ```text
-https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive/api/v1
+https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1
 ```
 
 | Method | Endpoint | Purpose |
@@ -34,7 +34,7 @@ curl -sS -u "acqform_svc:YOUR_APP_PASSWORD" \
   -H "OCS-APIRequest: true" \
   -H "Accept: application/json" \
   -H "Content-Type: application/json" \
-  -X POST "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive/api/v1/check?format=json" \
+  -X POST "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/check?format=json" \
   -d '{
     "archive_root": "BDD-1",
     "work_mode": "zonal",
@@ -54,7 +54,7 @@ curl -sS -u "acqform_svc:YOUR_APP_PASSWORD" \
 curl -sS -u "acqform_svc:YOUR_APP_PASSWORD" \
   -H "OCS-APIRequest: true" \
   -H "Accept: application/json" \
-  -X POST "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive/api/v1/commit?format=json" \
+  -X POST "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/commit?format=json" \
   -F "archive_root=BDD-1" \
   -F "resolution=create" \
   -F "work_mode=project" \
@@ -84,7 +84,7 @@ curl -sS -u "acqform_svc:YOUR_APP_PASSWORD" \
 curl -sS -u "acqform_svc:YOUR_APP_PASSWORD" \
   -H "OCS-APIRequest: true" \
   -H "Accept: application/json" \
-  "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive/api/v1/search?format=json&road_class=N&road_number=5&structure_type=Bridge"
+  "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/search?format=json&road_class=N&road_number=5&structure_type=Bridge"
 ```
 
 ---
@@ -94,7 +94,7 @@ curl -sS -u "acqform_svc:YOUR_APP_PASSWORD" \
 ```python
 import requests
 
-NC_BASE = "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive/api/v1"
+NC_BASE = "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1"
 AUTH = ("acqform_svc", "YOUR_APP_PASSWORD")
 HEADERS = {
     "OCS-APIRequest": "true",
@@ -154,7 +154,7 @@ def commit_bridge_archive(metadata: dict, file_paths: list[str]) -> dict:
 import fs from 'node:fs'
 import path from 'node:path'
 
-const NC_BASE = 'https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive/api/v1'
+const NC_BASE = 'https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1'
 const AUTH_HEADER = 'Basic ' + Buffer.from('acqform_svc:YOUR_APP_PASSWORD').toString('base64')
 
 export async function commitBridgeArchive(metadata, filePaths = []) {
