@@ -18,7 +18,7 @@
     <category>files</category>
     <bugs>https://rhdbridge.com</bugs>
     <dependencies>
-        <php min-version="8.1" max-version="8.4"/>
+        <php min-version="8.1"/>
         <nextcloud min-version="29" max-version="35"/>
     </dependencies>
 </info>
