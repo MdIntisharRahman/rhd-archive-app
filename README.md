@@ -48,8 +48,9 @@ docker exec -u www-data nextcloud php occ migrations:status rhd_bridge_archive_e
 ```
 
 3. Verify external storage mounts match the expected names:
-   - Division groups: `/Bridge Design Division-1`, `/Bridge Design Division-2`, `/Bridge Design Division-3` (mounted to `/mnt/01_archive/BDD-1`, `BDD-2`, `BDD-3`).
-   - Executive group: `/Approved Design Archive` (containing `Archive BDD-1`, `Archive BDD-2`, `Archive BDD-3`, and optionally `acqform_data`).
+   - Division groups: `/Archive BDD-1` (`BDD_1`), `/Archive BDD-2` (`BDD_2`), `/Archive BDD-3` (`BDD_3`).
+   - Executive group: `/Approved Design Archive` (containing `BDD_1`, `BDD_2`, `BDD_3`, `acqform_data`).
+   - ACQForm service account: `/ACQForm Data` (`acqform_data`).
 
 4. **(Optional) Enable Raw Creation Guard:**
 

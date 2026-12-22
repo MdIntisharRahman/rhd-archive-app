@@ -1,34 +1,40 @@
-import { createApp, h } from 'vue'
-import { addNewFileMenuEntry } from '@nextcloud/files'
-import BridgeArchiveModal from './components/BridgeArchiveModal.vue'
+import { addNewFileMenuEntry, NewMenuEntryCategory } from '@nextcloud/files'
 import bridgeIconSvg from '../img/app.svg?raw'
 
 const PORTAL_ID = 'rhd-bridge-archive-modal-portal'
 let activeApp = null
 
-function openBridgeArchiveModal(currentPath) {
-	// Tear down any previous instance
+function cleanupPortal() {
 	if (activeApp) {
 		activeApp.unmount()
 		activeApp = null
 	}
-
-	let container = document.getElementById(PORTAL_ID)
-	if (!container) {
-		container = document.createElement('div')
-		container.id = PORTAL_ID
-		document.body.appendChild(container)
+	const existing = document.getElementById(PORTAL_ID)
+	if (existing && existing.parentNode) {
+		existing.parentNode.removeChild(existing)
 	}
+}
+
+async function openBridgeArchiveModal(currentPath) {
+	cleanupPortal()
+
+	// Lazy-load Vue + modal component only when the user invokes "+ New -> New Bridge Archive Entry"
+	// so zero modal DOM or CSS is injected into Nextcloud's Files top bar or global header on page load.
+	const [{ createApp, h }, { default: BridgeArchiveModal }] = await Promise.all([
+		import('vue'),
+		import('./components/BridgeArchiveModal.vue'),
+	])
+
+	const container = document.createElement('div')
+	container.id = PORTAL_ID
+	document.body.appendChild(container)
 
 	const app = createApp({
 		render() {
 			return h(BridgeArchiveModal, {
 				currentPath: currentPath || '/',
 				onClose() {
-					app.unmount()
-					if (activeApp === app) {
-						activeApp = null
-					}
+					cleanupPortal()
 				},
 			})
 		},
@@ -41,6 +47,8 @@ function openBridgeArchiveModal(currentPath) {
 addNewFileMenuEntry({
 	id: 'rhd-bridge-archive-new',
 	displayName: 'New Bridge Archive Entry',
+	category: NewMenuEntryCategory.CreateNew,
+	order: 50,
 	iconSvgInline: bridgeIconSvg,
 	handler(context) {
 		const path = context?.path || '/'

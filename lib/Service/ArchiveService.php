@@ -27,14 +27,15 @@ class ArchiveService {
 	public const METADATA_FILENAME = 'metadata.json';
 
 	public const EXECUTIVE_MOUNT = 'Approved Design Archive';
+	public const ACQFORM_MOUNT = 'ACQForm Data';
 
 	/**
 	 * Mapping from top-level division mount folder names to canonical archive_root keys.
 	 */
 	public const DIVISION_MOUNTS = [
-		'Bridge Design Division-1' => 'BDD-1',
-		'Bridge Design Division-2' => 'BDD-2',
-		'Bridge Design Division-3' => 'BDD-3',
+		'Archive BDD-1' => 'BDD_1',
+		'Archive BDD-2' => 'BDD_2',
+		'Archive BDD-3' => 'BDD_3',
 	];
 
 	/**
@@ -43,17 +44,17 @@ class ArchiveService {
 	 * @var array<string, string[]>
 	 */
 	public const EXECUTIVE_SUBROOT_CANDIDATES = [
-		'BDD-1' => ['Archive BDD-1', 'BDD-1', 'Bridge Design Division-1'],
-		'BDD-2' => ['Archive BDD-2', 'BDD-2', 'Bridge Design Division-2'],
-		'BDD-3' => ['Archive BDD-3', 'BDD-3', 'Bridge Design Division-3'],
-		'acqform_data' => ['acqform_data', 'AcqForm Data'],
+		'BDD_1' => ['BDD_1', 'Archive BDD-1', 'BDD-1'],
+		'BDD_2' => ['BDD_2', 'Archive BDD-2', 'BDD-2'],
+		'BDD_3' => ['BDD_3', 'Archive BDD-3', 'BDD-3'],
+		'acqform_data' => ['acqform_data', 'ACQForm Data'],
 	];
 
 	public const CANONICAL_LABELS = [
-		'BDD-1' => 'Bridge Design Division-1 (BDD-1)',
-		'BDD-2' => 'Bridge Design Division-2 (BDD-2)',
-		'BDD-3' => 'Bridge Design Division-3 (BDD-3)',
-		'acqform_data' => 'AcqForm Submissions (acqform_data)',
+		'BDD_1' => 'Archive BDD-1 (BDD_1)',
+		'BDD_2' => 'Archive BDD-2 (BDD_2)',
+		'BDD_3' => 'Archive BDD-3 (BDD_3)',
+		'acqform_data' => 'ACQForm Data (acqform_data)',
 	];
 
 	public function __construct(
@@ -113,15 +114,18 @@ class ArchiveService {
 			}
 		}
 
-		// 3. Check standalone /acqform_data mount (e.g. for acqform_svc service account)
+		// 3. Check standalone /ACQForm Data (or /acqform_data) mount for acqform_svc service account
 		if (!isset($mountMap['acqform_data'])) {
-			try {
-				$acqNode = $userFolder->get('acqform_data');
-				if ($acqNode instanceof Folder) {
-					$mountMap['acqform_data'] = '/acqform_data';
+			foreach ([self::ACQFORM_MOUNT, 'acqform_data'] as $acqCandidate) {
+				try {
+					$acqNode = $userFolder->get($acqCandidate);
+					if ($acqNode instanceof Folder) {
+						$mountMap['acqform_data'] = '/' . $acqCandidate;
+						break;
+					}
+				} catch (NotFoundException) {
+					// Not mounted
 				}
-			} catch (NotFoundException) {
-				// Not mounted
 			}
 		}
 
@@ -209,8 +213,8 @@ class ArchiveService {
 			];
 		}
 
-		// 4. For multi-root users (executives), default to BDD-1 if available, otherwise first root
-		$defaultCanonical = isset($ctx['mountMap']['BDD-1']) ? 'BDD-1' : array_key_first($ctx['mountMap']);
+		// 4. For multi-root users (executives), default to BDD_1 if available, otherwise first root
+		$defaultCanonical = isset($ctx['mountMap']['BDD_1']) ? 'BDD_1' : array_key_first($ctx['mountMap']);
 		return [
 			'canonical' => $defaultCanonical,
 			'mountPath' => $ctx['mountMap'][$defaultCanonical],
@@ -938,9 +942,9 @@ class ArchiveService {
 	private function normalizeCanonicalRoot(string $raw): ?string {
 		$upper = strtoupper(str_replace(['-', ' '], '_', trim($raw)));
 		return match ($upper) {
-			'BDD_1', 'BDD1', 'ARCHIVE_BDD_1', 'BRIDGE_DESIGN_DIVISION_1' => 'BDD-1',
-			'BDD_2', 'BDD2', 'ARCHIVE_BDD_2', 'BRIDGE_DESIGN_DIVISION_2' => 'BDD-2',
-			'BDD_3', 'BDD3', 'ARCHIVE_BDD_3', 'BRIDGE_DESIGN_DIVISION_3' => 'BDD-3',
+			'BDD_1', 'BDD1', 'ARCHIVE_BDD_1', 'BRIDGE_DESIGN_DIVISION_1' => 'BDD_1',
+			'BDD_2', 'BDD2', 'ARCHIVE_BDD_2', 'BRIDGE_DESIGN_DIVISION_2' => 'BDD_2',
+			'BDD_3', 'BDD3', 'ARCHIVE_BDD_3', 'BRIDGE_DESIGN_DIVISION_3' => 'BDD_3',
 			'ACQFORM_DATA', 'ACQFORM' => 'acqform_data',
 			default => null,
 		};

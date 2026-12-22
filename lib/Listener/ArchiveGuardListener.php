@@ -56,12 +56,16 @@ class ArchiveGuardListener implements IEventListener {
 			return;
 		}
 
-		// Always allow raw WebDAV writes into acqform_data if configured
+		// Always allow raw WebDAV writes into ACQForm Data / acqform_data
+		$acqMount = ArchiveService::ACQFORM_MOUNT;
+		$execMount = ArchiveService::EXECUTIVE_MOUNT;
 		if (
-			str_starts_with($relPath, 'acqform_data/')
-			|| $relPath === 'acqform_data'
-			|| str_contains($relPath, '/' . ArchiveService::EXECUTIVE_MOUNT . '/acqform_data')
-			|| str_starts_with($relPath, ArchiveService::EXECUTIVE_MOUNT . '/acqform_data/')
+			$relPath === 'acqform_data'
+			|| str_starts_with($relPath, 'acqform_data/')
+			|| $relPath === $acqMount
+			|| str_starts_with($relPath, $acqMount . '/')
+			|| str_starts_with($relPath, $execMount . '/acqform_data')
+			|| str_starts_with($relPath, $execMount . '/' . $acqMount)
 		) {
 			return;
 		}
