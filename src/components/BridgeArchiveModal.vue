@@ -1,0 +1,702 @@
+<template>
+	<NcModal
+		size="large"
+		name="New Bridge Archive Entry"
+		:can-close="!submitting"
+		@close="handleClose"
+	>
+		<div class="rhd-modal-body">
+			<div class="rhd-modal-header">
+				<h2>New Bridge Design Archive Entry</h2>
+				<p class="rhd-modal-subtitle">
+					Provision a standardized RHD Bridge Design folder tree with mandatory leaf folders, metadata.json, and search indexing.
+				</p>
+			</div>
+
+			<div v-if="loadingInit" class="rhd-status-box">
+				Loading RHD archive mounts and reference catalog...
+			</div>
+
+			<div v-else-if="initError" class="rhd-error-box">
+				{{ initError }}
+			</div>
+
+			<!-- Success Screen -->
+			<div v-else-if="step === 'done' && commitResult" class="rhd-success-panel">
+				<h3>Archive Entry Provisioned Successfully</h3>
+				<p class="rhd-path-code">{{ commitResult.full_path }}</p>
+				<p v-if="commitResult.uploaded_files?.length" class="rhd-hint">
+					Uploaded {{ commitResult.uploaded_files.length }} file(s):
+					{{ commitResult.uploaded_files.map((f) => f.saved_name).join(', ') }}
+				</p>
+
+				<div class="rhd-modal-actions">
+					<NcButton type="primary" @click="openInCurrentTab(commitResult.folder_url)">
+						Open Folder
+					</NcButton>
+					<a
+						:href="commitResult.folder_url"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="rhd-link-btn"
+					>
+						Open in New Tab
+					</a>
+					<NcButton type="secondary" @click="handleClose">
+						Close
+					</NcButton>
+				</div>
+			</div>
+
+			<!-- Conflict Resolution Step -->
+			<div v-else-if="step === 'conflict' && checkResult" class="rhd-conflict-panel">
+				<h3>Existing Bridge Entry Detected</h3>
+				<p>
+					An archive folder already exists at:
+				</p>
+				<p class="rhd-path-code">{{ checkResult.full_path }}</p>
+				<p v-if="checkResult.existing_phases?.length" class="rhd-hint">
+					Existing phases found:
+					<strong>{{ checkResult.existing_phases.map((p) => `Phase ${p}`).join(', ') }}</strong>
+				</p>
+				<p v-else class="rhd-hint">
+					No phase subfolders exist yet inside this structure folder.
+				</p>
+
+				<div class="rhd-conflict-options">
+					<label
+						class="rhd-conflict-option"
+						:class="{ 'is-selected': conflictChoice === 'new_phase', 'is-disabled': !checkResult.available_phases?.length }"
+					>
+						<input
+							v-model="conflictChoice"
+							type="radio"
+							value="new_phase"
+							:disabled="!checkResult.available_phases?.length"
+						>
+						<div class="rhd-conflict-option-content">
+							<strong>Option 1 — Create New Phase Folder</strong>
+							<span>Creates a dedicated Phase subfolder with its own Official Correspondence, Attachment Documents, and metadata.json.</span>
+							<div v-if="conflictChoice === 'new_phase'" class="rhd-inline-select">
+								<label for="rhd-new-phase-select">Select Phase:</label>
+								<select id="rhd-new-phase-select" v-model="selectedNewPhase" class="rhd-select-sm">
+									<option
+										v-for="p in [1, 2, 3]"
+										:key="p"
+										:value="p"
+										:disabled="checkResult.existing_phases.includes(p)"
+									>
+										Phase {{ p }} {{ checkResult.existing_phases.includes(p) ? '(Already exists)' : '' }}
+									</option>
+								</select>
+							</div>
+						</div>
+					</label>
+
+					<label
+						class="rhd-conflict-option"
+						:class="{ 'is-selected': conflictChoice === 'append' }"
+					>
+						<input
+							v-model="conflictChoice"
+							type="radio"
+							value="append"
+						>
+						<div class="rhd-conflict-option-content">
+							<strong>Option 2 — Append to Existing Folder</strong>
+							<span>Ensures mandatory leaf folders exist, uploads any attached files, and updates metadata.json + search index.</span>
+							<div v-if="conflictChoice === 'append'" class="rhd-inline-select">
+								<label for="rhd-append-target-select">Target Folder:</label>
+								<select id="rhd-append-target-select" v-model="selectedAppendPhase" class="rhd-select-sm">
+									<option value="">Base Folder ({{ form.structure_type }})</option>
+									<option
+										v-for="p in checkResult.existing_phases"
+										:key="p"
+										:value="String(p)"
+									>
+										Existing Phase {{ p }}
+									</option>
+								</select>
+							</div>
+						</div>
+					</label>
+				</div>
+
+				<div v-if="formError" class="rhd-error-box">{{ formError }}</div>
+
+				<div class="rhd-modal-actions">
+					<NcButton type="secondary" :disabled="submitting" @click="step = 'form'">
+						Back to Form
+					</NcButton>
+					<NcButton type="primary" :disabled="submitting" @click="submitConflictResolution">
+						{{ submitting ? 'Provisioning...' : 'Confirm & Proceed' }}
+					</NcButton>
+				</div>
+			</div>
+
+			<!-- Main Creation Form -->
+			<form v-else class="rhd-form-container" @submit.prevent="handleCheckAndCreate">
+				<!-- Archive Root Selector (multi-root executives or read-only badge for division engineers) -->
+				<div class="rhd-root-bar">
+					<div class="rhd-root-bar-left">
+						<span class="rhd-label">Target Archive Root</span>
+						<select
+							v-if="allowedRoots.length > 1"
+							v-model="selectedArchiveRoot"
+							class="rhd-select-sm"
+						>
+							<option
+								v-for="opt in allowedRoots"
+								:key="opt.canonical"
+								:value="opt.canonical"
+							>
+								{{ opt.label }} ({{ opt.mountPath }})
+							</option>
+						</select>
+						<span v-else-if="allowedRoots.length === 1" class="rhd-root-badge">
+							{{ allowedRoots[0].label }} ({{ allowedRoots[0].mountPath }})
+						</span>
+					</div>
+				</div>
+
+				<ArchiveCriteriaFields
+					v-model="form"
+					:catalog="catalog"
+					mode="create"
+				/>
+
+				<!-- Destination Path Preview -->
+				<div class="rhd-preview-bar">
+					<span class="rhd-preview-label">Destination Path Preview:</span>
+					<code class="rhd-preview-path">{{ destinationPreview }}</code>
+				</div>
+
+				<!-- Multi-File Upload Section -->
+				<div class="rhd-upload-section">
+					<div class="rhd-upload-header">
+						<span class="rhd-label">Attach Files (Optional — streamed directly to archive storage)</span>
+					</div>
+					<div class="rhd-upload-grid">
+						<div class="rhd-field">
+							<label class="rhd-label-sm" for="rhd-upload-target">Target Leaf Folder</label>
+							<select id="rhd-upload-target" v-model="uploadTarget" class="rhd-select-sm">
+								<option value="Attachment Documents">Attachment Documents (Default)</option>
+								<option value="Official Correspondence">Official Correspondence</option>
+							</select>
+						</div>
+
+						<div class="rhd-field">
+							<label class="rhd-label-sm" for="rhd-upload-subfolder">Optional Subfolder Inside Leaf</label>
+							<input
+								id="rhd-upload-subfolder"
+								v-model="uploadSubfolder"
+								type="text"
+								class="rhd-input-sm"
+								maxlength="100"
+								placeholder="e.g. CAD Drawings or Subsoil Report"
+							>
+						</div>
+					</div>
+
+					<div class="rhd-file-picker">
+						<input
+							ref="fileInputRef"
+							type="file"
+							multiple
+							@change="onFilesSelected"
+						>
+					</div>
+
+					<ul v-if="selectedFiles.length > 0" class="rhd-file-list">
+						<li v-for="(file, idx) in selectedFiles" :key="`${file.name}-${idx}`" class="rhd-file-item">
+							<span>{{ file.name }} ({{ formatBytes(file.size) }})</span>
+							<button type="button" class="rhd-remove-file" @click="removeFile(idx)">Remove</button>
+						</li>
+					</ul>
+				</div>
+
+				<div v-if="formError" class="rhd-error-box">{{ formError }}</div>
+
+				<div class="rhd-modal-actions">
+					<NcButton type="secondary" native-type="button" :disabled="submitting" @click="handleClose">
+						Cancel
+					</NcButton>
+					<NcButton type="primary" native-type="submit" :disabled="submitting || allowedRoots.length === 0">
+						{{ submitting ? 'Checking & Creating...' : 'Create Archive Entry' }}
+					</NcButton>
+				</div>
+			</form>
+		</div>
+	</NcModal>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import axios from '@nextcloud/axios'
+import { generateUrl } from '@nextcloud/router'
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import NcModal from '@nextcloud/vue/components/NcModal'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import ArchiveCriteriaFields from './ArchiveCriteriaFields.vue'
+
+const props = defineProps({
+	currentPath: {
+		type: String,
+		default: '/',
+	},
+})
+
+const emit = defineEmits(['close', 'created'])
+
+const loadingInit = ref(true)
+const initError = ref('')
+const formError = ref('')
+const submitting = ref(false)
+const step = ref('form') // 'form' | 'conflict' | 'done'
+
+const catalog = ref({ zones: [], roads: [], dropdowns: {} })
+const allowedRoots = ref([])
+const selectedArchiveRoot = ref('')
+
+const form = ref({
+	work_mode: 'zonal',
+	project_name: '',
+	package_no: '',
+	road_zone: '',
+	road_circle: '',
+	road_division: '',
+	road_class: 'N',
+	road_number: '',
+	chainage_km: '',
+	chainage_m: '',
+	structure_type: 'Bridge',
+	phase_number: '',
+	gps_easting: '',
+	gps_northing: '',
+	entry_year: String(new Date().getFullYear()),
+	drawing_no: '',
+	note_no: '',
+	struct_name: '',
+})
+
+const uploadTarget = ref('Attachment Documents')
+const uploadSubfolder = ref('')
+const selectedFiles = ref([])
+const fileInputRef = ref(null)
+
+const checkResult = ref(null)
+const conflictChoice = ref('new_phase')
+const selectedNewPhase = ref(1)
+const selectedAppendPhase = ref('')
+const commitResult = ref(null)
+
+const activeRootObj = computed(() => {
+	return allowedRoots.value.find((r) => r.canonical === selectedArchiveRoot.value) || allowedRoots.value[0] || null
+})
+
+const destinationPreview = computed(() => {
+	const rootPath = activeRootObj.value?.mountPath || '/{Archive Root}'
+	const parts = [rootPath]
+	if (form.value.work_mode === 'project') {
+		parts.push(form.value.project_name.trim() || '{Project Name}')
+		parts.push(form.value.package_no.trim() || '{Package No.}')
+	}
+	parts.push(form.value.road_zone.trim() || '{Road Zone}')
+	parts.push(form.value.road_circle.trim() || '{Road Circle}')
+	parts.push(form.value.road_division.trim() || '{Road Division}')
+
+	const rc = (form.value.road_class || 'N').trim().toUpperCase()
+	let rn = (form.value.road_number || '').trim()
+	if (rn.toUpperCase().startsWith(rc + '-')) {
+		rn = rn.slice(rc.length + 1)
+	}
+	parts.push(rn ? `${rc}-${rn}` : `${rc}-{Road Number}`)
+
+	const km = form.value.chainage_km !== '' ? parseInt(form.value.chainage_km, 10) : null
+	const m = form.value.chainage_m !== '' ? parseInt(form.value.chainage_m, 10) : null
+	const ch = (km !== null && !Number.isNaN(km) && m !== null && !Number.isNaN(m))
+		? `${km}+${String(m).padStart(3, '0')}`
+		: '{km}+{mmm}'
+	parts.push(ch)
+	parts.push(form.value.structure_type || '{Type}')
+
+	return parts.join('/')
+})
+
+onMounted(async () => {
+	try {
+		const [ctxRes, catRes] = await Promise.all([
+			axios.get(generateUrl('/apps/rhd_bridge_archive/api/context'), {
+				params: { current_path: props.currentPath },
+			}),
+			axios.get(generateUrl('/apps/rhd_bridge_archive/api/catalog')),
+		])
+
+		catalog.value = catRes.data || { zones: [], roads: [], dropdowns: {} }
+		allowedRoots.value = ctxRes.data?.allowed_roots || []
+		selectedArchiveRoot.value = ctxRes.data?.resolved_root?.canonical || allowedRoots.value[0]?.canonical || ''
+
+		if (allowedRoots.value.length === 0) {
+			initError.value = 'No RHD Bridge Design Archive mount is assigned to your account. Please contact your Nextcloud administrator.'
+		}
+	} catch (err) {
+		initError.value = err?.response?.data?.message || err?.message || 'Failed to initialize archive modal.'
+	} finally {
+		loadingInit.value = false
+	}
+})
+
+const onFilesSelected = (event) => {
+	const files = Array.from(event.target.files || [])
+	selectedFiles.value = [...selectedFiles.value, ...files]
+	if (fileInputRef.value) {
+		fileInputRef.value.value = ''
+	}
+}
+
+const removeFile = (idx) => {
+	selectedFiles.value.splice(idx, 1)
+}
+
+const formatBytes = (bytes) => {
+	if (!bytes) return '0 B'
+	const units = ['B', 'KB', 'MB', 'GB']
+	const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
+	return `${(bytes / (1024 ** i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+}
+
+const buildPayloadFields = () => ({
+	...form.value,
+	current_path: props.currentPath,
+	archive_root: selectedArchiveRoot.value,
+})
+
+const handleCheckAndCreate = async () => {
+	formError.value = ''
+	submitting.value = true
+	try {
+		const checkRes = await axios.post(
+			generateUrl('/apps/rhd_bridge_archive/api/check'),
+			buildPayloadFields(),
+		)
+		checkResult.value = checkRes.data
+
+		if (!checkResult.value?.exists) {
+			await executeCommit('create', null)
+		} else {
+			const avail = checkResult.value.available_phases || []
+			if (avail.length > 0) {
+				conflictChoice.value = 'new_phase'
+				selectedNewPhase.value = avail[0]
+			} else {
+				conflictChoice.value = 'append'
+			}
+			selectedAppendPhase.value = ''
+			step.value = 'conflict'
+		}
+	} catch (err) {
+		formError.value = err?.response?.data?.message || err?.message || 'Validation or existence check failed.'
+	} finally {
+		submitting.value = false
+	}
+}
+
+const submitConflictResolution = async () => {
+	formError.value = ''
+	submitting.value = true
+	try {
+		if (conflictChoice.value === 'new_phase') {
+			await executeCommit('new_phase', Number(selectedNewPhase.value))
+		} else {
+			const appendPhase = selectedAppendPhase.value !== '' ? Number(selectedAppendPhase.value) : null
+			await executeCommit('append', appendPhase)
+		}
+	} catch (err) {
+		formError.value = err?.response?.data?.message || err?.message || 'Failed to commit archive entry.'
+	} finally {
+		submitting.value = false
+	}
+}
+
+const executeCommit = async (resolution, phaseNumber) => {
+	const fd = new FormData()
+	const payload = buildPayloadFields()
+	for (const [k, v] of Object.entries(payload)) {
+		if (v !== null && v !== undefined && v !== '') {
+			fd.append(k, String(v))
+		}
+	}
+	fd.set('resolution', resolution)
+	if (phaseNumber !== null && phaseNumber !== undefined) {
+		fd.set('phase_number', String(phaseNumber))
+	} else {
+		fd.delete('phase_number')
+	}
+	fd.set('upload_target', uploadTarget.value)
+	if (uploadSubfolder.value.trim()) {
+		fd.set('upload_subfolder', uploadSubfolder.value.trim())
+	}
+	for (const file of selectedFiles.value) {
+		fd.append('files[]', file, file.name)
+	}
+
+	const res = await axios.post(
+		generateUrl('/apps/rhd_bridge_archive/api/commit'),
+		fd,
+		{
+			headers: { 'Content-Type': 'multipart/form-data' },
+		},
+	)
+
+	commitResult.value = res.data
+	step.value = 'done'
+	showSuccess('RHD Bridge Archive entry provisioned successfully.')
+	emit('created', res.data)
+}
+
+const openInCurrentTab = (url) => {
+	if (!url) return
+	window.location.assign(url)
+}
+
+const handleClose = () => {
+	if (submitting.value) return
+	emit('close')
+}
+</script>
+
+<style scoped>
+.rhd-modal-body {
+	padding: 20px 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-height: 82vh;
+	overflow-y: auto;
+}
+
+.rhd-modal-header h2 {
+	margin: 0 0 4px;
+	font-size: 20px;
+	font-weight: 700;
+	color: var(--color-main-text);
+}
+
+.rhd-modal-subtitle {
+	margin: 0;
+	font-size: 13px;
+	color: var(--color-text-maxcontrast);
+}
+
+.rhd-form-container {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.rhd-root-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10px 12px;
+	background: var(--color-background-hover, #f1f5f9);
+	border: 1px solid var(--color-border, #cbd5e1);
+	border-radius: 6px;
+}
+
+.rhd-root-bar-left {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.rhd-root-badge {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--color-primary-element-text-dark, #004c75);
+}
+
+.rhd-preview-bar {
+	padding: 10px 12px;
+	background: var(--color-background-dark, #f8fafc);
+	border-left: 3px solid var(--color-primary-element, #00679e);
+	border-radius: 4px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.rhd-preview-label {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--color-text-maxcontrast);
+}
+
+.rhd-preview-path,
+.rhd-path-code {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 13px;
+	word-break: break-all;
+	color: var(--color-main-text);
+}
+
+.rhd-upload-section {
+	border-top: 1px solid var(--color-border, #cbd5e1);
+	padding-top: 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.rhd-upload-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+
+@media (max-width: 720px) {
+	.rhd-upload-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+.rhd-label {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--color-main-text);
+}
+
+.rhd-label-sm {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--color-text-maxcontrast);
+}
+
+.rhd-input-sm,
+.rhd-select-sm {
+	height: 34px;
+	padding: 4px 10px;
+	border: 1px solid var(--color-border-dark, #94a3b8);
+	border-radius: 6px;
+	background: var(--color-main-background, #ffffff);
+	color: var(--color-main-text);
+	font-size: 13px;
+}
+
+.rhd-file-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.rhd-file-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 6px 10px;
+	background: var(--color-background-hover, #f1f5f9);
+	border-radius: 4px;
+	font-size: 13px;
+}
+
+.rhd-remove-file {
+	background: transparent;
+	border: none;
+	color: var(--color-error, #c92a2a);
+	cursor: pointer;
+	font-weight: 600;
+	font-size: 12px;
+}
+
+.rhd-conflict-panel,
+.rhd-success-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.rhd-conflict-options {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.rhd-conflict-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 12px;
+	border: 1px solid var(--color-border-dark, #94a3b8);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.rhd-conflict-option.is-selected {
+	border-color: var(--color-primary-element, #00679e);
+	background: var(--color-primary-element-light, #e6f2f8);
+}
+
+.rhd-conflict-option.is-disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.rhd-conflict-option-content {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 13px;
+}
+
+.rhd-inline-select {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 6px;
+}
+
+.rhd-error-box {
+	padding: 10px 12px;
+	background: #fee2e2;
+	border-left: 3px solid #dc2626;
+	color: #7f1d1d;
+	border-radius: 4px;
+	font-size: 13px;
+}
+
+.rhd-status-box {
+	padding: 16px;
+	text-align: center;
+	color: var(--color-text-maxcontrast);
+}
+
+.rhd-modal-actions {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 10px;
+	padding-top: 8px;
+	border-top: 1px solid var(--color-border, #e2e8f0);
+}
+
+.rhd-link-btn {
+	display: inline-flex;
+	align-items: center;
+	height: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--color-border-dark, #94a3b8);
+	border-radius: 18px;
+	color: var(--color-main-text);
+	text-decoration: none;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.rhd-link-btn:hover {
+	background: var(--color-background-hover);
+}
+</style>

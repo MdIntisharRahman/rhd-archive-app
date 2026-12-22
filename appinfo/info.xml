@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>rhd_bridge_archive</id>
+    <name>RHD Bridge Archive</name>
+    <summary>Structured Bridge Design Archive provisioning, metadata indexing, RBAC search, and OCS integration for RHD.</summary>
+    <description><![CDATA[
+        Custom Nextcloud application for the Roads and Highways Department (RHD) Bridge Design Archive.
+        Provides standardized Zonal Demand and Project Work folder provisioning, Chainage/Type/Phase conflict resolution,
+        PostgreSQL metadata indexing, division-scoped RBAC search, CSV export, administrator-managed RHD road/zone catalogs,
+        and an authenticated OCS API for acqform.rhdbridge.com.
+    ]]></description>
+    <version>1.0.0</version>
+    <licence>agpl</licence>
+    <author mail="bridge-design@rhd.gov.bd">RHD Bridge Design Circle</author>
+    <namespace>RhdBridgeArchive</namespace>
+    <category>organization</category>
+    <category>files</category>
+    <bugs>https://rhdbridge.com</bugs>
+    <dependencies>
+        <php min-version="8.1" max-version="8.4"/>
+        <nextcloud min-version="29" max-version="35"/>
+    </dependencies>
+</info>

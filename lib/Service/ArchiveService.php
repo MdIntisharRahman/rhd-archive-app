@@ -1,0 +1,948 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\RhdBridgeArchive\Service;
+
+use InvalidArgumentException;
+use OCA\RhdBridgeArchive\Db\ArchiveEntry;
+use OCA\RhdBridgeArchive\Db\ArchiveEntryMapper;
+use OCP\Files\File;
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+use OCP\Files\Node;
+use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
+use OCP\IURLGenerator;
+use Psr\Log\LoggerInterface;
+use RuntimeException;
+
+/**
+ * Shared core business logic for RHD Bridge Design Archive provisioning,
+ * conflict resolution, metadata.json writing, RBAC-scoped search, and CSV export.
+ */
+class ArchiveService {
+	public const LEAF_CORRESPONDENCE = 'Official Correspondence';
+	public const LEAF_ATTACHMENTS = 'Attachment Documents';
+	public const METADATA_FILENAME = 'metadata.json';
+
+	public const EXECUTIVE_MOUNT = 'Approved Design Archive';
+
+	/**
+	 * Mapping from top-level division mount folder names to canonical archive_root keys.
+	 */
+	public const DIVISION_MOUNTS = [
+		'Bridge Design Division-1' => 'BDD-1',
+		'Bridge Design Division-2' => 'BDD-2',
+		'Bridge Design Division-3' => 'BDD-3',
+	];
+
+	/**
+	 * Mapping from canonical archive_root keys to executive sub-folder candidates under /Approved Design Archive.
+	 *
+	 * @var array<string, string[]>
+	 */
+	public const EXECUTIVE_SUBROOT_CANDIDATES = [
+		'BDD-1' => ['Archive BDD-1', 'BDD-1', 'Bridge Design Division-1'],
+		'BDD-2' => ['Archive BDD-2', 'BDD-2', 'Bridge Design Division-2'],
+		'BDD-3' => ['Archive BDD-3', 'BDD-3', 'Bridge Design Division-3'],
+		'acqform_data' => ['acqform_data', 'AcqForm Data'],
+	];
+
+	public const CANONICAL_LABELS = [
+		'BDD-1' => 'Bridge Design Division-1 (BDD-1)',
+		'BDD-2' => 'Bridge Design Division-2 (BDD-2)',
+		'BDD-3' => 'Bridge Design Division-3 (BDD-3)',
+		'acqform_data' => 'AcqForm Submissions (acqform_data)',
+	];
+
+	public function __construct(
+		private IRootFolder $rootFolder,
+		private ArchiveEntryMapper $entryMapper,
+		private ArchiveGuardContext $guardContext,
+		private CatalogService $catalogService,
+		private IURLGenerator $urlGenerator,
+		private LoggerInterface $logger,
+	) {
+	}
+
+	/**
+	 * Inspect the logged-in user's Nextcloud mounts and return accessible archive roots.
+	 *
+	 * @return array{
+	 *     hasExecutiveMount: bool,
+	 *     allowedRoots: string[],
+	 *     mountMap: array<string, string>,
+	 *     rootOptions: array<int, array{canonical: string, label: string, mountPath: string}>
+	 * }
+	 */
+	public function getUserMountContext(string $userId): array {
+		$userFolder = $this->rootFolder->getUserFolder($userId);
+		$hasExecutive = false;
+		$mountMap = [];
+
+		// 1. Check executive unified mount: /Approved Design Archive
+		try {
+			$execNode = $userFolder->get(self::EXECUTIVE_MOUNT);
+			if ($execNode instanceof Folder) {
+				$hasExecutive = true;
+				foreach (self::EXECUTIVE_SUBROOT_CANDIDATES as $canonical => $candidates) {
+					$resolvedSub = $candidates[0];
+					foreach ($candidates as $candidate) {
+						if ($execNode->nodeExists($candidate)) {
+							$resolvedSub = $candidate;
+							break;
+						}
+					}
+					$mountMap[$canonical] = '/' . self::EXECUTIVE_MOUNT . '/' . $resolvedSub;
+				}
+			}
+		} catch (NotFoundException) {
+			// User does not have executive mount
+		}
+
+		// 2. Check isolated top-level division mounts
+		foreach (self::DIVISION_MOUNTS as $mountName => $canonical) {
+			try {
+				$divNode = $userFolder->get($mountName);
+				if ($divNode instanceof Folder && !isset($mountMap[$canonical])) {
+					$mountMap[$canonical] = '/' . $mountName;
+				}
+			} catch (NotFoundException) {
+				// Not mounted for this user
+			}
+		}
+
+		// 3. Check standalone /acqform_data mount (e.g. for acqform_svc service account)
+		if (!isset($mountMap['acqform_data'])) {
+			try {
+				$acqNode = $userFolder->get('acqform_data');
+				if ($acqNode instanceof Folder) {
+					$mountMap['acqform_data'] = '/acqform_data';
+				}
+			} catch (NotFoundException) {
+				// Not mounted
+			}
+		}
+
+		$rootOptions = [];
+		foreach ($mountMap as $canonical => $mountPath) {
+			$rootOptions[] = [
+				'canonical' => $canonical,
+				'label' => self::CANONICAL_LABELS[$canonical] ?? $canonical,
+				'mountPath' => $mountPath,
+			];
+		}
+
+		return [
+			'hasExecutiveMount' => $hasExecutive,
+			'allowedRoots' => array_keys($mountMap),
+			'mountMap' => $mountMap,
+			'rootOptions' => $rootOptions,
+		];
+	}
+
+	/**
+	 * Resolve which canonical root and Nextcloud mount path should be used for a given
+	 * current Files directory path or explicit archive_root parameter.
+	 *
+	 * @return array{canonical: string, mountPath: string}
+	 */
+	public function resolveTargetRoot(string $userId, ?string $currentPath, ?string $requestedRoot = null): array {
+		$ctx = $this->getUserMountContext($userId);
+		if (empty($ctx['mountMap'])) {
+			throw new NotPermittedException(
+				'No RHD Bridge Design Archive mount is assigned to your account. Please contact your Nextcloud administrator.'
+			);
+		}
+
+		// 1. Explicit archive_root wins if the user has access to it
+		$req = trim((string)$requestedRoot);
+		if ($req !== '') {
+			$normalizedReq = $this->normalizeCanonicalRoot($req);
+			if ($normalizedReq !== null && isset($ctx['mountMap'][$normalizedReq])) {
+				return [
+					'canonical' => $normalizedReq,
+					'mountPath' => $ctx['mountMap'][$normalizedReq],
+				];
+			}
+			throw new NotPermittedException('You do not have access to archive root: ' . $req);
+		}
+
+		// 2. Infer from current folder path in Nextcloud Files
+		$cleanCurrent = '/' . trim((string)$currentPath, '/');
+		if ($cleanCurrent !== '/') {
+			// Match against executive sub-roots first (longer prefix)
+			foreach ($ctx['mountMap'] as $canonical => $mountPath) {
+				$normMount = '/' . trim($mountPath, '/');
+				if ($cleanCurrent === $normMount || str_starts_with($cleanCurrent . '/', $normMount . '/')) {
+					return [
+						'canonical' => $canonical,
+						'mountPath' => $normMount,
+					];
+				}
+			}
+
+			// Also check executive alias names inside /Approved Design Archive/...
+			if (str_starts_with($cleanCurrent . '/', '/' . self::EXECUTIVE_MOUNT . '/')) {
+				$rest = trim(substr($cleanCurrent, strlen('/' . self::EXECUTIVE_MOUNT)), '/');
+				$firstSeg = explode('/', $rest)[0] ?? '';
+				foreach (self::EXECUTIVE_SUBROOT_CANDIDATES as $canonical => $candidates) {
+					foreach ($candidates as $cand) {
+						if (strcasecmp($firstSeg, $cand) === 0 && isset($ctx['mountMap'][$canonical])) {
+							return [
+								'canonical' => $canonical,
+								'mountPath' => '/' . self::EXECUTIVE_MOUNT . '/' . $firstSeg,
+							];
+						}
+					}
+				}
+			}
+		}
+
+		// 3. Default to the user's single mount if they only have one
+		if (count($ctx['mountMap']) === 1) {
+			$canonical = array_key_first($ctx['mountMap']);
+			return [
+				'canonical' => $canonical,
+				'mountPath' => $ctx['mountMap'][$canonical],
+			];
+		}
+
+		// 4. For multi-root users (executives), default to BDD-1 if available, otherwise first root
+		$defaultCanonical = isset($ctx['mountMap']['BDD-1']) ? 'BDD-1' : array_key_first($ctx['mountMap']);
+		return [
+			'canonical' => $defaultCanonical,
+			'mountPath' => $ctx['mountMap'][$defaultCanonical],
+		];
+	}
+
+	/**
+	 * Validate and normalize payload fields for check/commit.
+	 *
+	 * @param array<string, mixed> $input
+	 * @return array<string, mixed>
+	 */
+	public function validatePayload(array $input): array {
+		$workMode = strtolower(trim((string)($input['work_mode'] ?? 'zonal')));
+		if (!in_array($workMode, ['zonal', 'project'], true)) {
+			throw new InvalidArgumentException('Work Mode must be either "zonal" or "project".');
+		}
+
+		$projectName = null;
+		$packageNo = null;
+		if ($workMode === 'project') {
+			$projectName = $this->sanitizeSegment((string)($input['project_name'] ?? ''), 'Project Name', 120, true);
+			$packageNo = $this->sanitizeSegment((string)($input['package_no'] ?? ''), 'Package No.', 80, true);
+		}
+
+		$roadZone = $this->sanitizeSegment((string)($input['road_zone'] ?? ''), 'Road Zone', 120, true);
+		$roadCircle = $this->sanitizeSegment((string)($input['road_circle'] ?? ''), 'Road Circle', 120, true);
+		$roadDivision = $this->sanitizeSegment((string)($input['road_division'] ?? ''), 'Road Division', 120, true);
+
+		$roadClass = strtoupper(trim((string)($input['road_class'] ?? '')));
+		$allowedClasses = $this->catalogService->getAllowedValues('road_class');
+		if (empty($allowedClasses)) {
+			$allowedClasses = ['N', 'R', 'Z'];
+		}
+		if (!in_array($roadClass, $allowedClasses, true)) {
+			throw new InvalidArgumentException('Road Class must be one of: ' . implode(', ', $allowedClasses));
+		}
+
+		$rawRoadNumber = $this->sanitizeSegment((string)($input['road_number'] ?? ''), 'Road Number', 40, true);
+		$roadNumberClean = $this->stripRoadClassPrefix($roadClass, $rawRoadNumber);
+		$roadCode = $roadClass . '-' . $roadNumberClean;
+
+		// Chainage validation
+		if (!isset($input['chainage_km']) || $input['chainage_km'] === '' || !is_numeric($input['chainage_km'])) {
+			throw new InvalidArgumentException('Chainage (km) must be a non-negative integer.');
+		}
+		$chainageKm = (int)$input['chainage_km'];
+		if ($chainageKm < 0 || (string)$chainageKm !== trim((string)$input['chainage_km']) && !preg_match('/^\d+$/', trim((string)$input['chainage_km']))) {
+			throw new InvalidArgumentException('Chainage (km) must be a non-negative integer.');
+		}
+
+		if (!isset($input['chainage_m']) || $input['chainage_m'] === '' || !is_numeric($input['chainage_m'])) {
+			throw new InvalidArgumentException('Chainage (m) must be an integer between 0 and 999.');
+		}
+		$chainageM = (int)$input['chainage_m'];
+		if ($chainageM < 0 || $chainageM > 999 || !preg_match('/^\d{1,3}$/', trim((string)$input['chainage_m']))) {
+			throw new InvalidArgumentException('Chainage (m) must be an integer between 0 and 999.');
+		}
+		$chainageFormatted = sprintf('%d+%03d', $chainageKm, $chainageM);
+
+		$structureType = trim((string)($input['structure_type'] ?? ''));
+		$allowedTypes = $this->catalogService->getAllowedValues('structure_type');
+		if (empty($allowedTypes)) {
+			$allowedTypes = ['Bridge', 'Culvert', 'Others'];
+		}
+		if (!in_array($structureType, $allowedTypes, true)) {
+			throw new InvalidArgumentException('Structure Type must be one of: ' . implode(', ', $allowedTypes));
+		}
+
+		// Optional phase_number
+		$phaseNumber = null;
+		if (isset($input['phase_number']) && $input['phase_number'] !== '' && $input['phase_number'] !== null) {
+			$phaseInt = (int)$input['phase_number'];
+			if (!in_array($phaseInt, [1, 2, 3], true)) {
+				throw new InvalidArgumentException('Phase must be 1, 2, or 3.');
+			}
+			$phaseNumber = $phaseInt;
+		}
+
+		// Optional metadata fields
+		$gpsEasting = $this->sanitizeOptionalCoordinate($input['gps_easting'] ?? null, 'GPS Easting');
+		$gpsNorthing = $this->sanitizeOptionalCoordinate($input['gps_northing'] ?? null, 'GPS Northing');
+
+		$entryYear = null;
+		if (isset($input['entry_year']) && $input['entry_year'] !== '' && $input['entry_year'] !== null) {
+			if (!is_numeric($input['entry_year'])) {
+				throw new InvalidArgumentException('Year must be a 4-digit integer between 1950 and 2100.');
+			}
+			$yearInt = (int)$input['entry_year'];
+			if ($yearInt < 1950 || $yearInt > 2100) {
+				throw new InvalidArgumentException('Year must be between 1950 and 2100.');
+			}
+			$entryYear = $yearInt;
+		}
+
+		$drawingNo = $this->sanitizeOptionalText($input['drawing_no'] ?? null, 'Drawing No.', 120);
+		$noteNo = $this->sanitizeOptionalText($input['note_no'] ?? null, 'Note No.', 120);
+		$structName = $this->sanitizeOptionalText($input['struct_name'] ?? null, 'Name of the Structure', 120);
+
+		return [
+			'work_mode' => $workMode,
+			'project_name' => $projectName,
+			'package_no' => $packageNo,
+			'road_zone' => $roadZone,
+			'road_circle' => $roadCircle,
+			'road_division' => $roadDivision,
+			'road_class' => $roadClass,
+			'road_number' => $roadNumberClean,
+			'road_code' => $roadCode,
+			'chainage_km' => $chainageKm,
+			'chainage_m' => $chainageM,
+			'chainage' => $chainageFormatted,
+			'structure_type' => $structureType,
+			'phase_number' => $phaseNumber,
+			'gps_easting' => $gpsEasting,
+			'gps_northing' => $gpsNorthing,
+			'entry_year' => $entryYear,
+			'drawing_no' => $drawingNo,
+			'note_no' => $noteNo,
+			'struct_name' => $structName,
+		];
+	}
+
+	/**
+	 * Build the relative path segments up to {Chainage}/{Type} (without leading slash or Phase).
+	 *
+	 * @param array<string, mixed> $validated
+	 * @return string[]
+	 */
+	public function buildBaseSegments(array $validated): array {
+		$segments = [];
+		if ($validated['work_mode'] === 'project') {
+			$segments[] = (string)$validated['project_name'];
+			$segments[] = (string)$validated['package_no'];
+		}
+		$segments[] = (string)$validated['road_zone'];
+		$segments[] = (string)$validated['road_circle'];
+		$segments[] = (string)$validated['road_division'];
+		$segments[] = (string)$validated['road_code'];
+		$segments[] = (string)$validated['chainage'];
+		$segments[] = (string)$validated['structure_type'];
+		return $segments;
+	}
+
+	/**
+	 * Step 1 of provisioning: check whether {Parent}/{Chainage}/{Type} already exists
+	 * and inspect existing Phase 1..3 subfolders.
+	 *
+	 * @param array<string, mixed> $input
+	 * @return array<string, mixed>
+	 */
+	public function checkExists(string $userId, array $input): array {
+		$validated = $this->validatePayload($input);
+		$targetRoot = $this->resolveTargetRoot(
+			$userId,
+			isset($input['current_path']) ? (string)$input['current_path'] : null,
+			isset($input['archive_root']) ? (string)$input['archive_root'] : null,
+		);
+
+		$baseSegments = $this->buildBaseSegments($validated);
+		$baseRelPath = implode('/', $baseSegments);
+		$fullBasePath = trim($targetRoot['mountPath'], '/') . '/' . $baseRelPath;
+
+		$userFolder = $this->rootFolder->getUserFolder($userId);
+		$exists = false;
+		$existingPhases = [];
+
+		try {
+			$node = $userFolder->get($fullBasePath);
+			if ($node instanceof Folder) {
+				$exists = true;
+				foreach ([1, 2, 3] as $phase) {
+					if ($node->nodeExists('Phase ' . $phase)) {
+						$existingPhases[] = $phase;
+					}
+				}
+			}
+		} catch (NotFoundException) {
+			$exists = false;
+		}
+
+		$availablePhases = array_values(array_diff([1, 2, 3], $existingPhases));
+
+		return [
+			'exists' => $exists,
+			'archive_root' => $targetRoot['canonical'],
+			'mount_path' => $targetRoot['mountPath'],
+			'relative_path' => $baseRelPath,
+			'full_path' => '/' . $fullBasePath,
+			'existing_phases' => $existingPhases,
+			'available_phases' => $availablePhases,
+			'next_available_phase' => $availablePhases[0] ?? null,
+			'preview' => [
+				'road_code' => $validated['road_code'],
+				'chainage' => $validated['chainage'],
+				'structure_type' => $validated['structure_type'],
+			],
+		];
+	}
+
+	/**
+	 * Step 2 of provisioning: create or append to the target folder, ensure mandatory leaf
+	 * folders exist, stream uploaded files, write metadata.json, and upsert the DB record.
+	 *
+	 * @param array<string, mixed> $input
+	 * @param array<int, array{name: string, tmp_name: string, error: int, size: int}> $uploadedFiles
+	 * @return array<string, mixed>
+	 */
+	public function commit(string $userId, array $input, array $uploadedFiles = []): array {
+		$validated = $this->validatePayload($input);
+		$targetRoot = $this->resolveTargetRoot(
+			$userId,
+			isset($input['current_path']) ? (string)$input['current_path'] : null,
+			isset($input['archive_root']) ? (string)$input['archive_root'] : null,
+		);
+
+		$resolution = strtolower(trim((string)($input['resolution'] ?? 'create')));
+		if (!in_array($resolution, ['create', 'new_phase', 'append'], true)) {
+			throw new InvalidArgumentException('Invalid resolution mode. Allowed: create, new_phase, append.');
+		}
+
+		$phaseNumber = $validated['phase_number'];
+		if ($resolution === 'new_phase') {
+			if ($phaseNumber === null) {
+				throw new InvalidArgumentException('A Phase number (1, 2, or 3) must be selected when creating a new phase.');
+			}
+		}
+
+		// Upload target leaf folder selection
+		$uploadTargetLeaf = trim((string)($input['upload_target'] ?? self::LEAF_ATTACHMENTS));
+		if (!in_array($uploadTargetLeaf, [self::LEAF_ATTACHMENTS, self::LEAF_CORRESPONDENCE], true)) {
+			$uploadTargetLeaf = self::LEAF_ATTACHMENTS;
+		}
+		$uploadSubfolder = null;
+		if (isset($input['upload_subfolder']) && trim((string)$input['upload_subfolder']) !== '') {
+			$uploadSubfolder = $this->sanitizeSegment((string)$input['upload_subfolder'], 'Upload Subfolder', 100, true);
+		}
+
+		$segments = $this->buildBaseSegments($validated);
+		if ($phaseNumber !== null) {
+			$segments[] = 'Phase ' . $phaseNumber;
+		}
+
+		$relativePath = implode('/', $segments);
+		$mountPathTrimmed = trim($targetRoot['mountPath'], '/');
+		$fullPath = $mountPathTrimmed . '/' . $relativePath;
+
+		$savedFiles = [];
+		$destinationFolder = null;
+		$attachmentsFolder = null;
+		$correspondenceFolder = null;
+
+		$this->guardContext->runBypassed(function () use (
+			$userId,
+			$mountPathTrimmed,
+			$segments,
+			$resolution,
+			$phaseNumber,
+			$uploadTargetLeaf,
+			$uploadSubfolder,
+			$uploadedFiles,
+			$validated,
+			$targetRoot,
+			$relativePath,
+			&$savedFiles,
+			&$destinationFolder,
+			&$attachmentsFolder,
+			&$correspondenceFolder
+		): void {
+			$userFolder = $this->rootFolder->getUserFolder($userId);
+
+			// Ensure the root mount folder exists (and executive sub-root if applicable)
+			$rootSegments = array_values(array_filter(explode('/', $mountPathTrimmed), static fn (string $s): bool => $s !== ''));
+			$currentFolder = $userFolder;
+			foreach ($rootSegments as $rSeg) {
+				$currentFolder = $this->ensureFolder($currentFolder, $rSeg);
+			}
+
+			// Walk/create all taxonomy segments
+			$segCount = count($segments);
+			foreach ($segments as $idx => $seg) {
+				$isLast = ($idx === $segCount - 1);
+				if ($isLast && $resolution === 'new_phase' && $currentFolder->nodeExists($seg)) {
+					throw new InvalidArgumentException(
+						sprintf('Phase %d already exists at this Chainage and Structure Type.', (int)$phaseNumber)
+					);
+				}
+				$currentFolder = $this->ensureFolder($currentFolder, $seg);
+			}
+
+			$destinationFolder = $currentFolder;
+
+			// Always ensure mandatory leaf folders exist
+			$correspondenceFolder = $this->ensureFolder($destinationFolder, self::LEAF_CORRESPONDENCE);
+			$attachmentsFolder = $this->ensureFolder($destinationFolder, self::LEAF_ATTACHMENTS);
+
+			// Stream uploaded files into selected leaf folder (+ optional custom subfolder)
+			if (!empty($uploadedFiles)) {
+				$leafFolder = ($uploadTargetLeaf === self::LEAF_CORRESPONDENCE) ? $correspondenceFolder : $attachmentsFolder;
+				$targetUploadFolder = $leafFolder;
+				if ($uploadSubfolder !== null) {
+					$targetUploadFolder = $this->ensureFolder($leafFolder, $uploadSubfolder);
+				}
+
+				foreach ($uploadedFiles as $fileInfo) {
+					$savedFiles[] = $this->streamUploadedFile($targetUploadFolder, $fileInfo);
+				}
+			}
+
+			// Write or update metadata.json inside destination folder
+			$this->writeMetadataJson(
+				$destinationFolder,
+				$validated,
+				$targetRoot['canonical'],
+				$relativePath,
+				$resolution,
+				$userId,
+				$savedFiles
+			);
+		});
+
+		if (!$destinationFolder instanceof Folder) {
+			throw new RuntimeException('Failed to resolve destination archive folder.');
+		}
+
+		$now = time();
+		$pathHash = hash('sha256', $targetRoot['canonical'] . ':' . $relativePath);
+
+		$entry = new ArchiveEntry();
+		$entry->setArchiveRoot($targetRoot['canonical']);
+		$entry->setRelativePath($relativePath);
+		$entry->setPathHash($pathHash);
+		$entry->setFileId($destinationFolder->getId());
+		$entry->setWorkMode((string)$validated['work_mode']);
+		$entry->setProjectName($validated['project_name']);
+		$entry->setPackageNo($validated['package_no']);
+		$entry->setRoadZone((string)$validated['road_zone']);
+		$entry->setRoadCircle((string)$validated['road_circle']);
+		$entry->setRoadDivision((string)$validated['road_division']);
+		$entry->setRoadClass((string)$validated['road_class']);
+		$entry->setRoadNumber((string)$validated['road_number']);
+		$entry->setChainageKm((int)$validated['chainage_km']);
+		$entry->setChainageM((int)$validated['chainage_m']);
+		$entry->setStructureType((string)$validated['structure_type']);
+		$entry->setPhaseNumber($phaseNumber);
+		$entry->setGpsEasting($validated['gps_easting']);
+		$entry->setGpsNorthing($validated['gps_northing']);
+		$entry->setEntryYear($validated['entry_year']);
+		$entry->setDrawingNo($validated['drawing_no']);
+		$entry->setNoteNo($validated['note_no']);
+		$entry->setStructName($validated['struct_name']);
+		$entry->setCreatedBy($userId);
+		$entry->setCreatedAt($now);
+		$entry->setUpdatedAt($now);
+
+		$savedEntry = $this->entryMapper->upsert($entry);
+
+		$folderUrl = $this->buildFilesUrl($destinationFolder->getId(), '/' . $fullPath);
+		$attachmentsUrl = $attachmentsFolder instanceof Folder
+			? $this->buildFilesUrl($attachmentsFolder->getId(), '/' . $fullPath . '/' . self::LEAF_ATTACHMENTS)
+			: null;
+		$correspondenceUrl = $correspondenceFolder instanceof Folder
+			? $this->buildFilesUrl($correspondenceFolder->getId(), '/' . $fullPath . '/' . self::LEAF_CORRESPONDENCE)
+			: null;
+
+		return [
+			'status' => 'ok',
+			'resolution' => $resolution,
+			'file_id' => $destinationFolder->getId(),
+			'archive_root' => $targetRoot['canonical'],
+			'relative_path' => $relativePath,
+			'full_path' => '/' . $fullPath,
+			'folder_url' => $folderUrl,
+			'attachments_url' => $attachmentsUrl,
+			'correspondence_url' => $correspondenceUrl,
+			'uploaded_files' => $savedFiles,
+			'entry' => $savedEntry->jsonSerialize(),
+		];
+	}
+
+	/**
+	 * RBAC-scoped search with live Nextcloud fileId & URL resolution per logged-in user's mount view.
+	 *
+	 * @param array<string, mixed> $filters
+	 * @return array<string, mixed>
+	 */
+	public function search(string $userId, array $filters, int $page = 1, int $limit = 50): array {
+		$ctx = $this->getUserMountContext($userId);
+		$result = $this->entryMapper->search($filters, $ctx['allowedRoots'], $page, $limit);
+		$userFolder = $this->rootFolder->getUserFolder($userId);
+
+		$enriched = [];
+		foreach ($result['items'] as $entry) {
+			$enriched[] = $this->enrichEntryWithLiveUrls($entry, $userFolder, $ctx['mountMap']);
+		}
+
+		return [
+			'items' => $enriched,
+			'total' => $result['total'],
+			'page' => $result['page'],
+			'limit' => $result['limit'],
+			'total_pages' => (int)ceil($result['total'] / max(1, $result['limit'])),
+			'allowed_roots' => $ctx['rootOptions'],
+			'has_executive_mount' => $ctx['hasExecutiveMount'],
+		];
+	}
+
+	/**
+	 * Fetch all RBAC-filtered entries for CSV export.
+	 *
+	 * @param array<string, mixed> $filters
+	 * @return ArchiveEntry[]
+	 */
+	public function getEntriesForExport(string $userId, array $filters): array {
+		$ctx = $this->getUserMountContext($userId);
+		return $this->entryMapper->searchAllForExport($filters, $ctx['allowedRoots']);
+	}
+
+	/**
+	 * Resolve live fileId and Nextcloud Files URLs for the logged-in user's mount view.
+	 *
+	 * @param array<string, string> $mountMap
+	 * @return array<string, mixed>
+	 */
+	private function enrichEntryWithLiveUrls(ArchiveEntry $entry, Folder $userFolder, array $mountMap): array {
+		$data = $entry->jsonSerialize();
+		$root = $entry->getArchiveRoot();
+		$mountPath = $mountMap[$root] ?? null;
+
+		$liveFileId = null;
+		$attachmentsFileId = null;
+		$correspondenceFileId = null;
+		$fullPath = null;
+
+		if ($mountPath !== null) {
+			$fullPath = '/' . trim($mountPath, '/') . '/' . ltrim($entry->getRelativePath(), '/');
+			$lookupPath = ltrim($fullPath, '/');
+			try {
+				$node = $userFolder->get($lookupPath);
+				if ($node instanceof Folder) {
+					$liveFileId = $node->getId();
+					try {
+						$att = $node->get(self::LEAF_ATTACHMENTS);
+						$attachmentsFileId = $att->getId();
+					} catch (NotFoundException) {
+					}
+					try {
+						$corr = $node->get(self::LEAF_CORRESPONDENCE);
+						$correspondenceFileId = $corr->getId();
+					} catch (NotFoundException) {
+					}
+				}
+			} catch (NotFoundException) {
+				// Folder may have been moved or external storage not scanned yet; fallback to ?dir= URL
+			}
+		}
+
+		$data['live_file_id'] = $liveFileId;
+		$data['full_path'] = $fullPath;
+		$data['folder_url'] = $fullPath !== null ? $this->buildFilesUrl($liveFileId, $fullPath) : null;
+		$data['attachments_url'] = $fullPath !== null
+			? $this->buildFilesUrl($attachmentsFileId, $fullPath . '/' . self::LEAF_ATTACHMENTS)
+			: null;
+		$data['correspondence_url'] = $fullPath !== null
+			? $this->buildFilesUrl($correspondenceFileId, $fullPath . '/' . self::LEAF_CORRESPONDENCE)
+			: null;
+
+		return $data;
+	}
+
+	private function buildFilesUrl(?int $fileId, string $dirPath): string {
+		if ($fileId !== null && $fileId > 0) {
+			return $this->urlGenerator->linkToRouteAbsolute('files.view.index', ['fileid' => $fileId]);
+		}
+		$base = $this->urlGenerator->linkToRouteAbsolute('files.view.index');
+		return $base . '?dir=' . rawurlencode($dirPath);
+	}
+
+	private function ensureFolder(Folder $parent, string $name): Folder {
+		try {
+			$existing = $parent->get($name);
+			if ($existing instanceof Folder) {
+				return $existing;
+			}
+			throw new RuntimeException('A non-folder node already exists with the name: ' . $name);
+		} catch (NotFoundException) {
+			return $parent->newFolder($name);
+		}
+	}
+
+	/**
+	 * Stream an uploaded file using PHP streams (fopen + stream_copy_to_stream) so large
+	 * CAD/DWG/FEM files never exhaust PHP memory. Appends a UTC timestamp suffix on collision.
+	 *
+	 * @param array{name: string, tmp_name: string, error: int, size: int} $fileInfo
+	 * @return array{original_name: string, saved_name: string, size: int}
+	 */
+	private function streamUploadedFile(Folder $targetFolder, array $fileInfo): array {
+		if (($fileInfo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+			throw new RuntimeException('File upload failed with error code: ' . (int)($fileInfo['error'] ?? -1));
+		}
+
+		$tmpName = (string)($fileInfo['tmp_name'] ?? '');
+		if ($tmpName === '' || !is_readable($tmpName)) {
+			throw new RuntimeException('Uploaded temporary file is not readable.');
+		}
+
+		$originalName = basename((string)($fileInfo['name'] ?? 'upload.bin'));
+		$sanitizedName = $this->sanitizeFilename($originalName);
+		$finalName = $this->resolveUniqueFilename($targetFolder, $sanitizedName);
+
+		$fileNode = $targetFolder->newFile($finalName);
+		$inStream = fopen($tmpName, 'rb');
+		if ($inStream === false) {
+			throw new RuntimeException('Unable to open uploaded file stream for reading.');
+		}
+
+		$outStream = null;
+		try {
+			$outStream = $fileNode->fopen('wb');
+			if ($outStream === false) {
+				throw new RuntimeException('Unable to open destination file stream for writing.');
+			}
+			$bytes = stream_copy_to_stream($inStream, $outStream);
+			if ($bytes === false) {
+				throw new RuntimeException('Failed streaming uploaded file to archive storage.');
+			}
+		} finally {
+			if (is_resource($inStream)) {
+				fclose($inStream);
+			}
+			if (is_resource($outStream)) {
+				fclose($outStream);
+			}
+		}
+
+		return [
+			'original_name' => $originalName,
+			'saved_name' => $finalName,
+			'size' => (int)($fileInfo['size'] ?? 0),
+		];
+	}
+
+	private function resolveUniqueFilename(Folder $folder, string $filename): string {
+		if (!$folder->nodeExists($filename)) {
+			return $filename;
+		}
+
+		$dotPos = strrpos($filename, '.');
+		$suffix = '_' . gmdate('Ymd\THis\Z');
+		if ($dotPos !== false && $dotPos > 0) {
+			$base = substr($filename, 0, $dotPos);
+			$ext = substr($filename, $dotPos);
+			$candidate = $base . $suffix . $ext;
+		} else {
+			$candidate = $filename . $suffix;
+		}
+
+		$counter = 1;
+		while ($folder->nodeExists($candidate)) {
+			if ($dotPos !== false && $dotPos > 0) {
+				$candidate = substr($filename, 0, $dotPos) . $suffix . '_' . $counter . substr($filename, $dotPos);
+			} else {
+				$candidate = $filename . $suffix . '_' . $counter;
+			}
+			$counter++;
+		}
+
+		return $candidate;
+	}
+
+	/**
+	 * Write or merge formatted metadata.json inside the destination folder.
+	 *
+	 * @param array<string, mixed> $validated
+	 * @param array<int, array{original_name: string, saved_name: string, size: int}> $savedFiles
+	 */
+	private function writeMetadataJson(
+		Folder $destinationFolder,
+		array $validated,
+		string $canonicalRoot,
+		string $relativePath,
+		string $resolution,
+		string $userId,
+		array $savedFiles,
+	): void {
+		$existingData = [];
+		try {
+			$metaNode = $destinationFolder->get(self::METADATA_FILENAME);
+			if ($metaNode instanceof File) {
+				$raw = $metaNode->getContent();
+				$decoded = json_decode($raw, true);
+				if (is_array($decoded)) {
+					$existingData = $decoded;
+				}
+			}
+		} catch (NotFoundException) {
+			// Fresh metadata.json
+		}
+
+		$nowIso = gmdate('Y-m-d\TH:i:s\Z');
+		$history = isset($existingData['history']) && is_array($existingData['history'])
+			? $existingData['history']
+			: [];
+
+		$history[] = [
+			'action' => $resolution,
+			'user' => $userId,
+			'timestamp_utc' => $nowIso,
+			'uploaded_files' => array_map(static fn (array $f): string => $f['saved_name'], $savedFiles),
+		];
+
+		$payload = [
+			'schema_version' => '1.0',
+			'archive_root' => $canonicalRoot,
+			'relative_path' => $relativePath,
+			'work_mode' => $validated['work_mode'],
+			'project_name' => $validated['project_name'],
+			'package_no' => $validated['package_no'],
+			'road_zone' => $validated['road_zone'],
+			'road_circle' => $validated['road_circle'],
+			'road_division' => $validated['road_division'],
+			'road_class' => $validated['road_class'],
+			'road_number' => $validated['road_number'],
+			'road_code' => $validated['road_code'],
+			'chainage_km' => $validated['chainage_km'],
+			'chainage_m' => $validated['chainage_m'],
+			'chainage' => $validated['chainage'],
+			'structure_type' => $validated['structure_type'],
+			'phase_number' => $validated['phase_number'],
+			'gps_easting' => $validated['gps_easting'] ?? ($existingData['gps_easting'] ?? null),
+			'gps_northing' => $validated['gps_northing'] ?? ($existingData['gps_northing'] ?? null),
+			'entry_year' => $validated['entry_year'] ?? ($existingData['entry_year'] ?? null),
+			'drawing_no' => $validated['drawing_no'] ?? ($existingData['drawing_no'] ?? null),
+			'note_no' => $validated['note_no'] ?? ($existingData['note_no'] ?? null),
+			'struct_name' => $validated['struct_name'] ?? ($existingData['struct_name'] ?? null),
+			'created_by' => $existingData['created_by'] ?? $userId,
+			'created_at_utc' => $existingData['created_at_utc'] ?? $nowIso,
+			'updated_by' => $userId,
+			'updated_at_utc' => $nowIso,
+			'history' => $history,
+		];
+
+		$json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+
+		try {
+			$metaNode = $destinationFolder->get(self::METADATA_FILENAME);
+			if ($metaNode instanceof File) {
+				$metaNode->putContent($json);
+				return;
+			}
+		} catch (NotFoundException) {
+			$destinationFolder->newFile(self::METADATA_FILENAME, $json);
+		}
+	}
+
+	private function sanitizeSegment(string $value, string $fieldName, int $maxLength, bool $required): string {
+		$cleaned = preg_replace('/\s+/u', ' ', trim($value)) ?? '';
+		if ($cleaned === '') {
+			if ($required) {
+				throw new InvalidArgumentException($fieldName . ' is required.');
+			}
+			return '';
+		}
+		if ($cleaned === '.' || $cleaned === '..') {
+			throw new InvalidArgumentException($fieldName . ' cannot be "." or "..".');
+		}
+		if (preg_match('/[\/\\\\:*?"<>|\x00-\x1F\x7F]/u', $cleaned) === 1) {
+			throw new InvalidArgumentException(
+				$fieldName . ' contains prohibited characters (/ \\ : * ? " < > | or control characters).'
+			);
+		}
+		if (mb_strlen($cleaned) > $maxLength) {
+			throw new InvalidArgumentException($fieldName . ' exceeds ' . $maxLength . ' characters.');
+		}
+		return $cleaned;
+	}
+
+	private function sanitizeFilename(string $filename): string {
+		$cleaned = preg_replace('/[\/\\\\:*?"<>|\x00-\x1F\x7F]+/u', '_', trim($filename)) ?? 'upload.bin';
+		$cleaned = preg_replace('/\s+/u', ' ', $cleaned) ?? 'upload.bin';
+		if ($cleaned === '' || $cleaned === '.' || $cleaned === '..') {
+			return 'upload_' . gmdate('Ymd\THis\Z') . '.bin';
+		}
+		return mb_substr($cleaned, 0, 200);
+	}
+
+	private function sanitizeOptionalText(mixed $value, string $fieldName, int $maxLength): ?string {
+		if ($value === null) {
+			return null;
+		}
+		$cleaned = preg_replace('/\s+/u', ' ', trim((string)$value)) ?? '';
+		if ($cleaned === '') {
+			return null;
+		}
+		if (mb_strlen($cleaned) > $maxLength) {
+			throw new InvalidArgumentException($fieldName . ' exceeds ' . $maxLength . ' characters.');
+		}
+		return $cleaned;
+	}
+
+	private function sanitizeOptionalCoordinate(mixed $value, string $fieldName): ?string {
+		if ($value === null) {
+			return null;
+		}
+		$cleaned = trim((string)$value);
+		if ($cleaned === '') {
+			return null;
+		}
+		if (!preg_match('/^-?\d+(\.\d+)?$/', $cleaned)) {
+			throw new InvalidArgumentException($fieldName . ' must be a valid decimal number.');
+		}
+		return mb_substr($cleaned, 0, 40);
+	}
+
+	private function stripRoadClassPrefix(string $roadClass, string $roadNumber): string {
+		$prefix = $roadClass . '-';
+		if (stripos($roadNumber, $prefix) === 0) {
+			$stripped = trim(substr($roadNumber, strlen($prefix)));
+			return $stripped !== '' ? $stripped : $roadNumber;
+		}
+		return $roadNumber;
+	}
+
+	private function normalizeCanonicalRoot(string $raw): ?string {
+		$upper = strtoupper(str_replace(['-', ' '], '_', trim($raw)));
+		return match ($upper) {
+			'BDD_1', 'BDD1', 'ARCHIVE_BDD_1', 'BRIDGE_DESIGN_DIVISION_1' => 'BDD-1',
+			'BDD_2', 'BDD2', 'ARCHIVE_BDD_2', 'BRIDGE_DESIGN_DIVISION_2' => 'BDD-2',
+			'BDD_3', 'BDD3', 'ARCHIVE_BDD_3', 'BRIDGE_DESIGN_DIVISION_3' => 'BDD-3',
+			'ACQFORM_DATA', 'ACQFORM' => 'acqform_data',
+			default => null,
+		};
+	}
+}

@@ -1,0 +1,525 @@
+<template>
+	<div class="rhd-search-page">
+		<header class="rhd-page-header">
+			<div class="rhd-header-title-group">
+				<h1>RHD Bridge Design Archive Search</h1>
+				<p class="rhd-header-scope">
+					<span v-if="hasExecutiveMount" class="rhd-scope-tag">
+						Executive Scope: All Divisions ({{ allowedRoots.length }} roots)
+					</span>
+					<span v-else-if="allowedRoots.length > 0" class="rhd-scope-tag">
+						Division Scope: {{ allowedRoots.map((r) => r.canonical).join(', ') }}
+					</span>
+					<span v-else class="rhd-scope-tag rhd-scope-tag--warn">
+						No Archive Mount Assigned
+					</span>
+				</p>
+			</div>
+
+			<div class="rhd-header-actions">
+				<NcButton
+					v-if="isAdmin"
+					type="secondary"
+					@click="showAdminModal = true"
+				>
+					Manage Catalog (Admin)
+				</NcButton>
+				<NcButton
+					type="secondary"
+					:disabled="loading || total === 0"
+					@click="downloadCsv"
+				>
+					Download CSV
+				</NcButton>
+			</div>
+		</header>
+
+		<!-- Filter Criteria Section -->
+		<section class="rhd-filter-section">
+			<form @submit.prevent="runSearch(1)">
+				<ArchiveCriteriaFields
+					v-model="filters"
+					:catalog="catalog"
+					:root-options="allowedRoots"
+					mode="search"
+					@reset="resetFilters"
+				/>
+			</form>
+		</section>
+
+		<!-- Results Section -->
+		<section class="rhd-results-section">
+			<div class="rhd-results-meta">
+				<span v-if="loading">Searching archive records...</span>
+				<span v-else>
+					Showing <strong>{{ items.length }}</strong> of <strong>{{ total }}</strong> matching archive entries
+				</span>
+			</div>
+
+			<div v-if="errorMsg" class="rhd-error-box">{{ errorMsg }}</div>
+
+			<div v-else-if="!loading && items.length === 0" class="rhd-empty-state">
+				No archive entries match your current filter criteria.
+			</div>
+
+			<div v-else class="rhd-table-wrap">
+				<table class="rhd-results-table">
+					<thead>
+						<tr>
+							<th>Work Mode / Project</th>
+							<th>Road Hierarchy</th>
+							<th>Road &amp; Chainage</th>
+							<th>Type &amp; Phase</th>
+							<th>Year</th>
+							<th>Drawing / Note No.</th>
+							<th>GPS (E, N)</th>
+							<th>Actions</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr v-for="row in items" :key="row.id">
+							<td>
+								<div class="rhd-cell-primary">
+									<span class="rhd-mode-badge">
+										{{ row.work_mode === 'project' ? 'Project Work' : 'Zonal Demand' }}
+									</span>
+									<span class="rhd-root-chip">{{ row.archive_root }}</span>
+								</div>
+								<div v-if="row.project_name || row.package_no" class="rhd-cell-sub">
+									{{ row.project_name || '—' }}
+									<span v-if="row.package_no"> / {{ row.package_no }}</span>
+								</div>
+							</td>
+
+							<td>
+								<div class="rhd-cell-primary">{{ row.road_zone }}</div>
+								<div class="rhd-cell-sub">{{ row.road_circle }} / {{ row.road_division }}</div>
+							</td>
+
+							<td>
+								<div class="rhd-cell-primary">
+									<strong>{{ row.road_code }}</strong> @ <strong>{{ row.chainage }}</strong>
+								</div>
+							</td>
+
+							<td>
+								<div class="rhd-cell-primary">{{ row.structure_type }}</div>
+								<div v-if="row.struct_name" class="rhd-cell-sub">{{ row.struct_name }}</div>
+								<div class="rhd-cell-sub">
+									{{ row.phase_number ? `Phase ${row.phase_number}` : 'Base Entry' }}
+								</div>
+							</td>
+
+							<td>{{ row.entry_year || '—' }}</td>
+
+							<td>
+								<div class="rhd-cell-primary">{{ row.drawing_no || '—' }}</div>
+								<div v-if="row.note_no" class="rhd-cell-sub">Note: {{ row.note_no }}</div>
+							</td>
+
+							<td>
+								<span v-if="row.gps_easting || row.gps_northing" class="rhd-mono">
+									{{ row.gps_easting || '—' }}, {{ row.gps_northing || '—' }}
+								</span>
+								<span v-else>—</span>
+							</td>
+
+							<td>
+								<div v-if="row.folder_url" class="rhd-row-actions">
+									<a :href="row.folder_url" class="rhd-action-btn rhd-action-btn--primary">
+										Open Folder
+									</a>
+									<a
+										:href="row.folder_url"
+										target="_blank"
+										rel="noopener noreferrer"
+										class="rhd-action-btn"
+									>
+										New Tab
+									</a>
+									<a
+										v-if="row.attachments_url"
+										:href="row.attachments_url"
+										target="_blank"
+										rel="noopener noreferrer"
+										class="rhd-action-link"
+										title="Open Attachment Documents in New Tab"
+									>
+										Attachments
+									</a>
+									<a
+										v-if="row.correspondence_url"
+										:href="row.correspondence_url"
+										target="_blank"
+										rel="noopener noreferrer"
+										class="rhd-action-link"
+										title="Open Official Correspondence in New Tab"
+									>
+										Correspondence
+									</a>
+								</div>
+								<span v-else class="rhd-cell-sub">Unavailable</span>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+
+			<!-- Pagination -->
+			<div v-if="totalPages > 1" class="rhd-pagination">
+				<NcButton
+					type="secondary"
+					:disabled="page <= 1 || loading"
+					@click="runSearch(page - 1)"
+				>
+					Previous
+				</NcButton>
+				<span class="rhd-page-indicator">
+					Page {{ page }} of {{ totalPages }}
+				</span>
+				<NcButton
+					type="secondary"
+					:disabled="page >= totalPages || loading"
+					@click="runSearch(page + 1)"
+				>
+					Next
+				</NcButton>
+			</div>
+		</section>
+
+		<AdminCatalogModal
+			v-if="showAdminModal && isAdmin"
+			:catalog="catalog"
+			@close="showAdminModal = false"
+			@updated="loadCatalog"
+		/>
+	</div>
+</template>
+
+<script setup>
+import { onMounted, ref } from 'vue'
+import axios from '@nextcloud/axios'
+import { generateUrl } from '@nextcloud/router'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import ArchiveCriteriaFields from './ArchiveCriteriaFields.vue'
+import AdminCatalogModal from './AdminCatalogModal.vue'
+
+const emptyFilters = () => ({
+	q: '',
+	archive_root: '',
+	work_mode: '',
+	project_name: '',
+	package_no: '',
+	road_zone: '',
+	road_circle: '',
+	road_division: '',
+	road_class: '',
+	road_number: '',
+	chainage_km: '',
+	chainage_m: '',
+	structure_type: '',
+	phase_number: '',
+	gps_easting: '',
+	gps_northing: '',
+	entry_year: '',
+	drawing_no: '',
+	note_no: '',
+	struct_name: '',
+})
+
+const filters = ref(emptyFilters())
+const catalog = ref({ zones: [], roads: [], dropdowns: {} })
+const isAdmin = ref(false)
+const showAdminModal = ref(false)
+
+const items = ref([])
+const total = ref(0)
+const page = ref(1)
+const limit = ref(50)
+const totalPages = ref(1)
+const allowedRoots = ref([])
+const hasExecutiveMount = ref(false)
+
+const loading = ref(false)
+const errorMsg = ref('')
+
+const buildQueryParams = (targetPage = null) => {
+	const params = {}
+	for (const [k, v] of Object.entries(filters.value)) {
+		if (v !== '' && v !== null && v !== undefined) {
+			params[k] = v
+		}
+	}
+	if (targetPage !== null) {
+		params.page = targetPage
+		params.limit = limit.value
+	}
+	return params
+}
+
+const loadCatalog = async () => {
+	try {
+		const res = await axios.get(generateUrl('/apps/rhd_bridge_archive/api/catalog'))
+		catalog.value = res.data || { zones: [], roads: [], dropdowns: {} }
+		isAdmin.value = Boolean(res.data?.is_admin)
+	} catch (err) {
+		errorMsg.value = err?.response?.data?.message || err?.message || 'Failed to load RHD catalog.'
+	}
+}
+
+const runSearch = async (targetPage = 1) => {
+	loading.value = true
+	errorMsg.value = ''
+	try {
+		const res = await axios.get(generateUrl('/apps/rhd_bridge_archive/api/search'), {
+			params: buildQueryParams(targetPage),
+		})
+		const data = res.data || {}
+		items.value = data.items || []
+		total.value = Number(data.total || 0)
+		page.value = Number(data.page || targetPage)
+		totalPages.value = Number(data.total_pages || 1)
+		allowedRoots.value = data.allowed_roots || []
+		hasExecutiveMount.value = Boolean(data.has_executive_mount)
+	} catch (err) {
+		errorMsg.value = err?.response?.data?.message || err?.message || 'Archive search failed.'
+	} finally {
+		loading.value = false
+	}
+}
+
+const resetFilters = () => {
+	filters.value = emptyFilters()
+	runSearch(1)
+}
+
+const downloadCsv = () => {
+	const params = new URLSearchParams(buildQueryParams(null))
+	const base = generateUrl('/apps/rhd_bridge_archive/api/export')
+	const url = params.toString() ? `${base}?${params.toString()}` : base
+	window.location.assign(url)
+}
+
+onMounted(async () => {
+	await loadCatalog()
+	await runSearch(1)
+})
+</script>
+
+<style scoped>
+.rhd-search-page {
+	width: 100%;
+	max-width: 1560px;
+	margin: 0 auto;
+	padding: 20px 24px 40px;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	box-sizing: border-box;
+}
+
+.rhd-page-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 16px;
+	flex-wrap: wrap;
+	padding-bottom: 14px;
+	border-bottom: 1px solid var(--color-border, #cbd5e1);
+}
+
+.rhd-header-title-group h1 {
+	margin: 0 0 6px;
+	font-size: 22px;
+	font-weight: 700;
+	color: var(--color-main-text);
+}
+
+.rhd-header-scope {
+	margin: 0;
+}
+
+.rhd-scope-tag {
+	display: inline-block;
+	padding: 3px 10px;
+	border-radius: 4px;
+	font-size: 12px;
+	font-weight: 600;
+	background: var(--color-background-hover, #e2e8f0);
+	color: var(--color-main-text);
+}
+
+.rhd-scope-tag--warn {
+	background: #fef3c7;
+	color: #78350f;
+}
+
+.rhd-header-actions {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+
+.rhd-filter-section {
+	padding: 16px 18px;
+	background: var(--color-background-hover, #f8fafc);
+	border: 1px solid var(--color-border, #cbd5e1);
+	border-radius: 8px;
+}
+
+.rhd-results-section {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.rhd-results-meta {
+	font-size: 13px;
+	color: var(--color-text-maxcontrast);
+}
+
+.rhd-table-wrap {
+	width: 100%;
+	overflow-x: auto;
+	border: 1px solid var(--color-border, #cbd5e1);
+	border-radius: 8px;
+	background: var(--color-main-background, #ffffff);
+}
+
+.rhd-results-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+.rhd-results-table th,
+.rhd-results-table td {
+	text-align: left;
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--color-border, #e2e8f0);
+	vertical-align: top;
+}
+
+.rhd-results-table th {
+	font-weight: 600;
+	color: var(--color-text-maxcontrast);
+	background: var(--color-background-hover, #f1f5f9);
+	white-space: nowrap;
+}
+
+.rhd-results-table tbody tr:hover {
+	background: var(--color-background-hover, #f8fafc);
+}
+
+.rhd-cell-primary {
+	font-weight: 500;
+	color: var(--color-main-text);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.rhd-cell-sub {
+	font-size: 12px;
+	color: var(--color-text-maxcontrast);
+	margin-top: 2px;
+}
+
+.rhd-mode-badge {
+	display: inline-block;
+	padding: 2px 7px;
+	border-radius: 4px;
+	font-size: 11px;
+	font-weight: 600;
+	background: var(--color-primary-element-light, #e6f2f8);
+	color: var(--color-primary-element-text-dark, #004c75);
+}
+
+.rhd-root-chip {
+	display: inline-block;
+	padding: 2px 6px;
+	border-radius: 4px;
+	font-size: 11px;
+	font-weight: 600;
+	border: 1px solid var(--color-border-dark, #94a3b8);
+	color: var(--color-text-maxcontrast);
+}
+
+.rhd-mono {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12px;
+}
+
+.rhd-row-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+
+.rhd-action-btn {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px 10px;
+	border-radius: 4px;
+	border: 1px solid var(--color-border-dark, #94a3b8);
+	color: var(--color-main-text);
+	text-decoration: none;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.rhd-action-btn:hover {
+	background: var(--color-background-hover);
+}
+
+.rhd-action-btn--primary {
+	background: var(--color-primary-element, #00679e);
+	border-color: var(--color-primary-element, #00679e);
+	color: var(--color-primary-element-text, #ffffff);
+}
+
+.rhd-action-btn--primary:hover {
+	filter: brightness(0.95);
+}
+
+.rhd-action-link {
+	font-size: 12px;
+	color: var(--color-primary-element, #00679e);
+	text-decoration: underline;
+	white-space: nowrap;
+}
+
+.rhd-empty-state {
+	padding: 32px;
+	text-align: center;
+	border: 1px dashed var(--color-border-dark, #94a3b8);
+	border-radius: 8px;
+	color: var(--color-text-maxcontrast);
+}
+
+.rhd-error-box {
+	padding: 12px 14px;
+	background: #fee2e2;
+	border-left: 3px solid #dc2626;
+	color: #7f1d1d;
+	border-radius: 4px;
+	font-size: 13px;
+}
+
+.rhd-pagination {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 14px;
+	padding-top: 8px;
+}
+
+.rhd-page-indicator {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--color-main-text);
+}
+</style>
