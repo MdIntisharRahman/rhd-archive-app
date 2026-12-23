@@ -18,6 +18,13 @@
 
 			<div class="rhd-header-actions">
 				<NcButton
+					type="secondary"
+					:disabled="syncing || loading"
+					@click="syncArchiveIndex"
+				>
+					{{ syncing ? 'Syncing Index...' : 'Sync Archive Index' }}
+				</NcButton>
+				<NcButton
 					v-if="isAdmin"
 					type="secondary"
 					@click="showAdminModal = true"
@@ -200,6 +207,7 @@
 import { onMounted, ref } from 'vue'
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
+import { showSuccess } from '@nextcloud/dialogs'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ArchiveCriteriaFields from './ArchiveCriteriaFields.vue'
 import AdminCatalogModal from './AdminCatalogModal.vue'
@@ -241,6 +249,7 @@ const allowedRoots = ref([])
 const hasExecutiveMount = ref(false)
 
 const loading = ref(false)
+const syncing = ref(false)
 const errorMsg = ref('')
 
 const buildQueryParams = (targetPage = null) => {
@@ -293,6 +302,21 @@ const resetFilters = () => {
 	runSearch(1)
 }
 
+const syncArchiveIndex = async () => {
+	syncing.value = true
+	errorMsg.value = ''
+	try {
+		const res = await axios.post(generateUrl('/apps/rhd_bridge_archive_entry_app/api/sync'))
+		const count = Number(res.data?.indexed || 0)
+		showSuccess(`Archive index synced: ${count} folder(s) indexed.`)
+		await runSearch(1)
+	} catch (err) {
+		errorMsg.value = err?.response?.data?.message || err?.message || 'Failed to sync archive index.'
+	} finally {
+		syncing.value = false
+	}
+}
+
 const downloadCsv = () => {
 	const params = new URLSearchParams(buildQueryParams(null))
 	const base = generateUrl('/apps/rhd_bridge_archive_entry_app/api/export')
@@ -311,14 +335,13 @@ onMounted(async () => {
 	width: 100%;
 	max-width: 1560px;
 	margin: 0 auto;
-	padding: 24px 28px 44px;
+	padding: 24px 28px 64px;
 	display: flex;
 	flex-direction: column;
 	gap: 24px;
 	box-sizing: border-box;
 	background: #f8fafc;
 	color: #0f172a;
-	min-height: 100%;
 }
 
 .rhd-page-header {
@@ -384,39 +407,40 @@ onMounted(async () => {
 .rhd-table-wrap {
 	width: 100%;
 	overflow-x: auto;
-	border: 1px solid var(--color-border, #cbd5e1);
+	border: 1px solid #cbd5e1;
 	border-radius: 8px;
-	background: var(--color-main-background, #ffffff);
+	background: #ffffff;
 }
 
 .rhd-results-table {
 	width: 100%;
 	border-collapse: collapse;
 	font-size: 13px;
+	color: #0f172a;
 }
 
 .rhd-results-table th,
 .rhd-results-table td {
 	text-align: left;
 	padding: 10px 12px;
-	border-bottom: 1px solid var(--color-border, #e2e8f0);
+	border-bottom: 1px solid #e2e8f0;
 	vertical-align: top;
 }
 
 .rhd-results-table th {
 	font-weight: 600;
-	color: var(--color-text-maxcontrast);
-	background: var(--color-background-hover, #f1f5f9);
+	color: #334155;
+	background: #f1f5f9;
 	white-space: nowrap;
 }
 
 .rhd-results-table tbody tr:hover {
-	background: var(--color-background-hover, #f8fafc);
+	background: #f8fafc;
 }
 
 .rhd-cell-primary {
 	font-weight: 500;
-	color: var(--color-main-text);
+	color: #0f172a;
 	display: flex;
 	align-items: center;
 	gap: 6px;
@@ -425,7 +449,7 @@ onMounted(async () => {
 
 .rhd-cell-sub {
 	font-size: 12px;
-	color: var(--color-text-maxcontrast);
+	color: #475569;
 	margin-top: 2px;
 }
 

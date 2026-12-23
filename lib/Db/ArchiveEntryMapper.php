@@ -208,7 +208,6 @@ class ArchiveEntryMapper extends QBMapper {
 			'road_zone' => 'road_zone',
 			'road_circle' => 'road_circle',
 			'road_division' => 'road_division',
-			'road_number' => 'road_number',
 			'gps_easting' => 'gps_easting',
 			'gps_northing' => 'gps_northing',
 			'drawing_no' => 'drawing_no',
@@ -221,6 +220,19 @@ class ArchiveEntryMapper extends QBMapper {
 				$pattern = '%' . $this->db->escapeLikeParameter($val) . '%';
 				$qb->andWhere($qb->expr()->iLike($column, $qb->createNamedParameter($pattern)));
 			}
+		}
+
+		// Road number filter: accept either "N-1" or "1"
+		$roadNumberVal = trim((string)($filters['road_number'] ?? ''));
+		if ($roadNumberVal !== '') {
+			$stripped = preg_replace('/^[A-Za-z]+-/', '', $roadNumberVal) ?? $roadNumberVal;
+			$patternFull = '%' . $this->db->escapeLikeParameter($roadNumberVal) . '%';
+			$patternStripped = '%' . $this->db->escapeLikeParameter($stripped) . '%';
+			$qb->andWhere($qb->expr()->orX(
+				$qb->expr()->iLike('road_number', $qb->createNamedParameter($patternStripped)),
+				$qb->expr()->iLike('road_number', $qb->createNamedParameter($patternFull)),
+				$qb->expr()->iLike('relative_path', $qb->createNamedParameter($patternFull))
+			));
 		}
 
 		// Free-text keyword across all key searchable text columns

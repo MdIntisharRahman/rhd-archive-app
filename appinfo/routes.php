@@ -13,6 +13,7 @@ return [
         ['name' => 'archive#check', 'url' => '/api/check', 'verb' => 'POST'],
         ['name' => 'archive#commit', 'url' => '/api/commit', 'verb' => 'POST'],
         ['name' => 'archive#search', 'url' => '/api/search', 'verb' => 'GET'],
+        ['name' => 'archive#sync', 'url' => '/api/sync', 'verb' => 'POST'],
         ['name' => 'archive#export', 'url' => '/api/export', 'verb' => 'GET'],
 
         // Administrator-Only Reference Catalog Management API

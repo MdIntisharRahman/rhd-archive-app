@@ -133,6 +133,21 @@ class ArchiveController extends Controller {
 	}
 
 	#[NoAdminRequired]
+	public function sync(): DataResponse {
+		if ($this->userId === null) {
+			return new DataResponse(['message' => 'Authentication required.'], Http::STATUS_UNAUTHORIZED);
+		}
+
+		try {
+			$stats = $this->archiveService->syncUserArchives($this->userId);
+			return new DataResponse($stats);
+		} catch (Throwable $e) {
+			$this->logger->error('Archive sync error: ' . $e->getMessage(), ['app' => Application::APP_ID]);
+			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_INTERNAL_SERVER_ERROR);
+		}
+	}
+
+	#[NoAdminRequired]
 	public function export(): CallbackResponse {
 		$userId = $this->userId;
 		$params = $this->request->getParams();

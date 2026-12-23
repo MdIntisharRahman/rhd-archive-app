@@ -647,6 +647,203 @@ class ArchiveService {
 	}
 
 	/**
+	 * Scan all archive roots accessible to the logged-in user, indexing any folder that
+	 * contains metadata.json or mandatory leaf folders (Official Correspondence / Attachment Documents).
+	 *
+	 * @return array{scanned_folders: int, indexed: int, roots: string[]}
+	 */
+	public function syncUserArchives(string $userId): array {
+		$ctx = $this->getUserMountContext($userId);
+		$userFolder = $this->rootFolder->getUserFolder($userId);
+
+		$scanned = 0;
+		$indexed = 0;
+
+		foreach ($ctx['mountMap'] as $canonical => $mountPath) {
+			$lookupPath = ltrim($mountPath, '/');
+			try {
+				$rootNode = $userFolder->get($lookupPath);
+				if ($rootNode instanceof Folder) {
+					$this->scanFolderForEntries($rootNode, $canonical, '', $userId, $scanned, $indexed, 0);
+				}
+			} catch (NotFoundException) {
+				continue;
+			}
+		}
+
+		return [
+			'status' => 'ok',
+			'scanned_folders' => $scanned,
+			'indexed' => $indexed,
+			'roots' => array_keys($ctx['mountMap']),
+		];
+	}
+
+	private function scanFolderForEntries(
+		Folder $folder,
+		string $canonicalRoot,
+		string $relPath,
+		string $userId,
+		int &$scanned,
+		int &$indexed,
+		int $depth,
+	): void {
+		if ($depth > 11) {
+			return;
+		}
+		$scanned++;
+
+		$hasMeta = $folder->nodeExists(self::METADATA_FILENAME);
+		$hasLeaves = $folder->nodeExists(self::LEAF_CORRESPONDENCE) || $folder->nodeExists(self::LEAF_ATTACHMENTS);
+
+		if ($relPath !== '' && ($hasMeta || $hasLeaves)) {
+			$meta = null;
+			if ($hasMeta) {
+				try {
+					$metaNode = $folder->get(self::METADATA_FILENAME);
+					if ($metaNode instanceof File) {
+						$decoded = json_decode($metaNode->getContent(), true);
+						if (is_array($decoded)) {
+							$meta = $decoded;
+						}
+					}
+				} catch (\Throwable) {
+					$meta = null;
+				}
+			}
+
+			$entry = $this->buildEntryFromDisk($folder, $canonicalRoot, $relPath, $meta, $userId);
+			if ($entry !== null) {
+				$this->entryMapper->upsert($entry);
+				$indexed++;
+			}
+			// Do not recurse inside Official Correspondence / Attachment Documents,
+			// but DO check if Phase 1..3 subfolders exist alongside a base folder.
+		}
+
+		try {
+			$children = $folder->getDirectoryListing();
+		} catch (\Throwable) {
+			return;
+		}
+
+		foreach ($children as $child) {
+			if (!($child instanceof Folder)) {
+				continue;
+			}
+			$name = $child->getName();
+			if ($name === self::LEAF_CORRESPONDENCE || $name === self::LEAF_ATTACHMENTS || str_starts_with($name, '.')) {
+				continue;
+			}
+			$childRel = $relPath === '' ? $name : ($relPath . '/' . $name);
+			$this->scanFolderForEntries($child, $canonicalRoot, $childRel, $userId, $scanned, $indexed, $depth + 1);
+		}
+	}
+
+	/**
+	 * Build an ArchiveEntry from metadata.json (preferred) or inferred from folder path segments.
+	 *
+	 * @param array<string, mixed>|null $meta
+	 */
+	private function buildEntryFromDisk(
+		Folder $folder,
+		string $canonicalRoot,
+		string $relPath,
+		?array $meta,
+		string $fallbackUserId,
+	): ?ArchiveEntry {
+		$now = time();
+		$mtime = $folder->getMTime() > 0 ? $folder->getMTime() : $now;
+
+		if (is_array($meta) && isset($meta['road_zone'], $meta['road_circle'], $meta['road_division'], $meta['road_class'], $meta['road_number'], $meta['structure_type'])) {
+			$workMode = strtolower((string)($meta['work_mode'] ?? 'zonal'));
+			if (!in_array($workMode, ['zonal', 'project'], true)) {
+				$workMode = 'zonal';
+			}
+			$roadClass = strtoupper((string)$meta['road_class']);
+			$roadNumber = $this->stripRoadClassPrefix($roadClass, (string)$meta['road_number']);
+
+			$entry = new ArchiveEntry();
+			$entry->setArchiveRoot($canonicalRoot);
+			$entry->setRelativePath($relPath);
+			$entry->setPathHash(hash('sha256', $canonicalRoot . ':' . $relPath));
+			$entry->setFileId($folder->getId());
+			$entry->setWorkMode($workMode);
+			$entry->setProjectName(isset($meta['project_name']) && $meta['project_name'] !== '' ? (string)$meta['project_name'] : null);
+			$entry->setPackageNo(isset($meta['package_no']) && $meta['package_no'] !== '' ? (string)$meta['package_no'] : null);
+			$entry->setRoadZone((string)$meta['road_zone']);
+			$entry->setRoadCircle((string)$meta['road_circle']);
+			$entry->setRoadDivision((string)$meta['road_division']);
+			$entry->setRoadClass($roadClass);
+			$entry->setRoadNumber($roadNumber);
+			$entry->setChainageKm((int)($meta['chainage_km'] ?? 0));
+			$entry->setChainageM((int)($meta['chainage_m'] ?? 0));
+			$entry->setStructureType((string)$meta['structure_type']);
+			$entry->setPhaseNumber(isset($meta['phase_number']) && $meta['phase_number'] !== '' && $meta['phase_number'] !== null ? (int)$meta['phase_number'] : null);
+			$entry->setGpsEasting(isset($meta['gps_easting']) && $meta['gps_easting'] !== '' ? (string)$meta['gps_easting'] : null);
+			$entry->setGpsNorthing(isset($meta['gps_northing']) && $meta['gps_northing'] !== '' ? (string)$meta['gps_northing'] : null);
+			$entry->setEntryYear(isset($meta['entry_year']) && $meta['entry_year'] !== '' && $meta['entry_year'] !== null ? (int)$meta['entry_year'] : null);
+			$entry->setDrawingNo(isset($meta['drawing_no']) && $meta['drawing_no'] !== '' ? (string)$meta['drawing_no'] : null);
+			$entry->setNoteNo(isset($meta['note_no']) && $meta['note_no'] !== '' ? (string)$meta['note_no'] : null);
+			$entry->setStructName(isset($meta['struct_name']) && $meta['struct_name'] !== '' ? (string)$meta['struct_name'] : null);
+			$entry->setCreatedBy((string)($meta['created_by'] ?? $fallbackUserId));
+			$entry->setCreatedAt($mtime);
+			$entry->setUpdatedAt($mtime);
+			return $entry;
+		}
+
+		// Fallback: infer taxonomy from path segments (Zonal = 6 or 7 segments, Project = 8 or 9 segments)
+		$parts = explode('/', $relPath);
+		$phaseNumber = null;
+		if (count($parts) >= 7 && preg_match('/^Phase\s+([1-3])$/i', end($parts), $m) === 1) {
+			$phaseNumber = (int)$m[1];
+			array_pop($parts);
+		}
+
+		$workMode = null;
+		$projectName = null;
+		$packageNo = null;
+		if (count($parts) === 6) {
+			$workMode = 'zonal';
+			[$zone, $circle, $division, $roadCode, $chainageStr, $structureType] = $parts;
+		} elseif (count($parts) === 8) {
+			$workMode = 'project';
+			[$projectName, $packageNo, $zone, $circle, $division, $roadCode, $chainageStr, $structureType] = $parts;
+		} else {
+			return null;
+		}
+
+		if (preg_match('/^([A-Za-z]+)-(.+)$/', $roadCode, $rm) !== 1) {
+			return null;
+		}
+		if (preg_match('/^(\d+)\+(\d{1,3})$/', $chainageStr, $cm) !== 1) {
+			return null;
+		}
+
+		$entry = new ArchiveEntry();
+		$entry->setArchiveRoot($canonicalRoot);
+		$entry->setRelativePath($relPath);
+		$entry->setPathHash(hash('sha256', $canonicalRoot . ':' . $relPath));
+		$entry->setFileId($folder->getId());
+		$entry->setWorkMode($workMode);
+		$entry->setProjectName($projectName);
+		$entry->setPackageNo($packageNo);
+		$entry->setRoadZone($zone);
+		$entry->setRoadCircle($circle);
+		$entry->setRoadDivision($division);
+		$entry->setRoadClass(strtoupper($rm[1]));
+		$entry->setRoadNumber($rm[2]);
+		$entry->setChainageKm((int)$cm[1]);
+		$entry->setChainageM((int)$cm[2]);
+		$entry->setStructureType($structureType);
+		$entry->setPhaseNumber($phaseNumber);
+		$entry->setCreatedBy($fallbackUserId);
+		$entry->setCreatedAt($mtime);
+		$entry->setUpdatedAt($mtime);
+		return $entry;
+	}
+
+	/**
 	 * Resolve live fileId and Nextcloud Files URLs for the logged-in user's mount view.
 	 *
 	 * @param array<string, string> $mountMap
