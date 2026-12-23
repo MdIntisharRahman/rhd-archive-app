@@ -62,21 +62,23 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUpdatedAt(int $updatedAt)
  */
 class ArchiveEntry extends Entity implements JsonSerializable {
-	protected string $archiveRoot = '';
-	protected string $relativePath = '';
-	protected string $pathHash = '';
+	// Nextcloud Entity only marks a field dirty when the new value !== current value,
+	// so every column property must default to null (never 'zonal', 'N', 'Bridge', or 0).
+	protected ?string $archiveRoot = null;
+	protected ?string $relativePath = null;
+	protected ?string $pathHash = null;
 	protected ?int $fileId = null;
-	protected string $workMode = 'zonal';
+	protected ?string $workMode = null;
 	protected ?string $projectName = null;
 	protected ?string $packageNo = null;
-	protected string $roadZone = '';
-	protected string $roadCircle = '';
-	protected string $roadDivision = '';
-	protected string $roadClass = 'N';
-	protected string $roadNumber = '';
-	protected int $chainageKm = 0;
-	protected int $chainageM = 0;
-	protected string $structureType = 'Bridge';
+	protected ?string $roadZone = null;
+	protected ?string $roadCircle = null;
+	protected ?string $roadDivision = null;
+	protected ?string $roadClass = null;
+	protected ?string $roadNumber = null;
+	protected ?int $chainageKm = null;
+	protected ?int $chainageM = null;
+	protected ?string $structureType = null;
 	protected ?int $phaseNumber = null;
 	protected ?string $gpsEasting = null;
 	protected ?string $gpsNorthing = null;
@@ -84,9 +86,9 @@ class ArchiveEntry extends Entity implements JsonSerializable {
 	protected ?string $drawingNo = null;
 	protected ?string $noteNo = null;
 	protected ?string $structName = null;
-	protected string $createdBy = '';
-	protected int $createdAt = 0;
-	protected int $updatedAt = 0;
+	protected ?string $createdBy = null;
+	protected ?int $createdAt = null;
+	protected ?int $updatedAt = null;
 
 	public function __construct() {
 		$this->addType('id', 'integer');
@@ -100,16 +102,17 @@ class ArchiveEntry extends Entity implements JsonSerializable {
 	}
 
 	public function getFormattedChainage(): string {
-		return sprintf('%d+%03d', $this->chainageKm, $this->chainageM);
+		return sprintf('%d+%03d', (int)($this->chainageKm ?? 0), (int)($this->chainageM ?? 0));
 	}
 
 	public function getFormattedRoadCode(): string {
-		$num = trim($this->roadNumber);
-		$prefix = $this->roadClass . '-';
-		if (stripos($num, $prefix) === 0) {
-			return $this->roadClass . '-' . substr($num, strlen($prefix));
+		$roadClass = (string)($this->roadClass ?? '');
+		$num = trim((string)($this->roadNumber ?? ''));
+		$prefix = $roadClass . '-';
+		if ($roadClass !== '' && stripos($num, $prefix) === 0) {
+			return $roadClass . '-' . substr($num, strlen($prefix));
 		}
-		return $this->roadClass . '-' . $num;
+		return $roadClass . '-' . $num;
 	}
 
 	public function jsonSerialize(): array {

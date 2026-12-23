@@ -618,8 +618,10 @@ const handleClose = () => {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	padding: 6px 10px;
-	background: var(--color-background-hover, #f1f5f9);
+	padding: 8px 12px;
+	background: #e2e8f0;
+	color: #0f172a;
+	border: 1px solid #cbd5e1;
 	border-radius: 4px;
 	font-size: 13px;
 }
@@ -627,7 +629,7 @@ const handleClose = () => {
 .rhd-remove-file {
 	background: transparent;
 	border: none;
-	color: var(--color-error, #c92a2a);
+	color: #b91c1c;
 	cursor: pointer;
 	font-weight: 600;
 	font-size: 12px;
