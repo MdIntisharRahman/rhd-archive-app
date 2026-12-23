@@ -475,6 +475,7 @@ const handleClose = () => {
 	overflow-y: auto;
 	background: #f8fafc;
 	color: #0f172a;
+	color-scheme: light;
 }
 
 .rhd-modal-header h2 {
@@ -501,8 +502,8 @@ const handleClose = () => {
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 14px;
-	background: #f1f5f9;
-	border: 1px solid #cbd5e1;
+	background: #ecfeff;
+	border: 1px solid #a5f3fc;
 	border-radius: 6px;
 }
 
@@ -516,7 +517,7 @@ const handleClose = () => {
 .rhd-root-badge {
 	font-size: 13px;
 	font-weight: 600;
-	color: #0c4a6e;
+	color: #155e75;
 }
 
 .rhd-preview-bar {
@@ -586,23 +587,48 @@ const handleClose = () => {
 .rhd-select-sm {
 	height: 40px;
 	padding: 6px 12px;
-	border: 1px solid #cbd5e1;
+	border: 1px solid #bae6fd;
 	border-radius: 6px;
 	background: #ffffff;
 	color: #0f172a;
 	font-size: 14px;
 	box-sizing: border-box;
+	color-scheme: light;
 }
 
 .rhd-input-sm:focus,
 .rhd-select-sm:focus {
 	outline: none;
-	border-color: #00679e;
-	box-shadow: 0 0 0 3px rgba(0, 103, 158, 0.15);
+	border-color: #0284c7;
+	box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
 }
 
 .rhd-file-picker input[type='file'] {
+	width: 100%;
 	padding: 5px 7px;
+	background: #f0f9ff;
+	color: #0f172a;
+	border: 1px solid #bae6fd;
+	border-radius: 6px;
+	font-size: 13px;
+	color-scheme: light;
+	box-sizing: border-box;
+}
+
+.rhd-file-picker input[type='file']::file-selector-button {
+	margin-right: 12px;
+	padding: 6px 14px;
+	border: 1px solid #7dd3fc;
+	border-radius: 5px;
+	background: #e0f2fe;
+	color: #0369a1;
+	font-weight: 600;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.rhd-file-picker input[type='file']::file-selector-button:hover {
+	background: #bae6fd;
 }
 
 .rhd-file-list {
@@ -619,20 +645,26 @@ const handleClose = () => {
 	justify-content: space-between;
 	align-items: center;
 	padding: 8px 12px;
-	background: #e2e8f0;
-	color: #0f172a;
-	border: 1px solid #cbd5e1;
-	border-radius: 4px;
+	background: #f0fdf4;
+	color: #14532d;
+	border: 1px solid #bbf7d0;
+	border-radius: 5px;
 	font-size: 13px;
 }
 
 .rhd-remove-file {
-	background: transparent;
-	border: none;
-	color: #b91c1c;
+	padding: 3px 9px;
+	background: #ffe4e6;
+	border: 1px solid #fecdd3;
+	border-radius: 4px;
+	color: #be123c;
 	cursor: pointer;
 	font-weight: 600;
 	font-size: 12px;
+}
+
+.rhd-remove-file:hover {
+	background: #fecdd3;
 }
 
 .rhd-conflict-panel,
@@ -711,15 +743,16 @@ const handleClose = () => {
 	align-items: center;
 	height: 36px;
 	padding: 0 14px;
-	border: 1px solid var(--color-border-dark, #94a3b8);
+	background: #e0f2fe;
+	border: 1px solid #7dd3fc;
 	border-radius: 18px;
-	color: var(--color-main-text);
+	color: #0369a1;
 	text-decoration: none;
 	font-size: 13px;
 	font-weight: 600;
 }
 
 .rhd-link-btn:hover {
-	background: var(--color-background-hover);
+	background: #bae6fd;
 }
 </style>

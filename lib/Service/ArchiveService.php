@@ -896,11 +896,18 @@ class ArchiveService {
 	}
 
 	private function buildFilesUrl(?int $fileId, string $dirPath): string {
+		$filesAppBase = rtrim($this->urlGenerator->linkToRouteAbsolute('files.view.index'), '/');
+		$filesViewBase = str_ends_with($filesAppBase, '/files/files')
+			? $filesAppBase
+			: ($filesAppBase . '/files');
+
+		$normalizedDir = '/' . ltrim($dirPath, '/');
+		$encodedDir = rawurlencode($normalizedDir);
+
 		if ($fileId !== null && $fileId > 0) {
-			return $this->urlGenerator->linkToRouteAbsolute('files.view.index', ['fileid' => $fileId]);
+			return $filesViewBase . '/' . $fileId . '?dir=' . $encodedDir;
 		}
-		$base = $this->urlGenerator->linkToRouteAbsolute('files.view.index');
-		return $base . '?dir=' . rawurlencode($dirPath);
+		return $filesViewBase . '?dir=' . $encodedDir;
 	}
 
 	private function ensureFolder(Folder $parent, string $name): Folder {

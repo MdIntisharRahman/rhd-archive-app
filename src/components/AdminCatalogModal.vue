@@ -349,6 +349,7 @@ const deactivate = (type, id, label) => {
 	overflow-y: auto;
 	background: #f8fafc;
 	color: #0f172a;
+	color-scheme: light;
 }
 
 .rhd-admin-header h2 {

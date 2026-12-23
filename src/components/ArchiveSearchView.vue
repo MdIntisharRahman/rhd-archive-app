@@ -87,7 +87,10 @@
 						<tr v-for="row in items" :key="row.id">
 							<td>
 								<div class="rhd-cell-primary">
-									<span class="rhd-mode-badge">
+									<span
+										class="rhd-mode-badge"
+										:class="row.work_mode === 'project' ? 'rhd-mode-badge--project' : 'rhd-mode-badge--zonal'"
+									>
 										{{ row.work_mode === 'project' ? 'Project Work' : 'Zonal Demand' }}
 									</span>
 									<span class="rhd-root-chip">{{ row.archive_root }}</span>
@@ -149,7 +152,7 @@
 										:href="row.attachments_url"
 										target="_blank"
 										rel="noopener noreferrer"
-										class="rhd-action-link"
+										class="rhd-action-pill rhd-action-pill--teal"
 										title="Open Attachment Documents in New Tab"
 									>
 										Attachments
@@ -159,7 +162,7 @@
 										:href="row.correspondence_url"
 										target="_blank"
 										rel="noopener noreferrer"
-										class="rhd-action-link"
+										class="rhd-action-pill rhd-action-pill--amber"
 										title="Open Official Correspondence in New Tab"
 									>
 										Correspondence
@@ -342,6 +345,7 @@ onMounted(async () => {
 	box-sizing: border-box;
 	background: #f8fafc;
 	color: #0f172a;
+	color-scheme: light;
 }
 
 .rhd-page-header {
@@ -367,17 +371,19 @@ onMounted(async () => {
 
 .rhd-scope-tag {
 	display: inline-block;
-	padding: 4px 10px;
-	border-radius: 4px;
+	padding: 4px 12px;
+	border-radius: 6px;
 	font-size: 12px;
 	font-weight: 600;
-	background: #e2e8f0;
-	color: #1e293b;
+	background: #ccfbf1;
+	color: #115e59;
+	border: 1px solid #99f6e4;
 }
 
 .rhd-scope-tag--warn {
 	background: #fef3c7;
-	color: #78350f;
+	color: #92400e;
+	border: 1px solid #fde68a;
 }
 
 .rhd-header-actions {
@@ -455,27 +461,40 @@ onMounted(async () => {
 
 .rhd-mode-badge {
 	display: inline-block;
-	padding: 2px 7px;
-	border-radius: 4px;
+	padding: 3px 9px;
+	border-radius: 5px;
 	font-size: 11px;
 	font-weight: 600;
-	background: var(--color-primary-element-light, #e6f2f8);
-	color: var(--color-primary-element-text-dark, #004c75);
+	border: 1px solid transparent;
+}
+
+.rhd-mode-badge--zonal {
+	background: #dcfce7;
+	color: #166534;
+	border-color: #86efac;
+}
+
+.rhd-mode-badge--project {
+	background: #fef3c7;
+	color: #92400e;
+	border-color: #fcd34d;
 }
 
 .rhd-root-chip {
 	display: inline-block;
-	padding: 2px 6px;
-	border-radius: 4px;
+	padding: 3px 8px;
+	border-radius: 5px;
 	font-size: 11px;
 	font-weight: 600;
-	border: 1px solid var(--color-border-dark, #94a3b8);
-	color: var(--color-text-maxcontrast);
+	background: #e0f2fe;
+	color: #0369a1;
+	border: 1px solid #7dd3fc;
 }
 
 .rhd-mono {
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 12px;
+	color: #334155;
 }
 
 .rhd-row-actions {
@@ -488,10 +507,11 @@ onMounted(async () => {
 .rhd-action-btn {
 	display: inline-flex;
 	align-items: center;
-	padding: 4px 10px;
-	border-radius: 4px;
-	border: 1px solid var(--color-border-dark, #94a3b8);
-	color: var(--color-main-text);
+	padding: 5px 11px;
+	border-radius: 5px;
+	background: #e0f2fe;
+	border: 1px solid #7dd3fc;
+	color: #0369a1;
 	text-decoration: none;
 	font-size: 12px;
 	font-weight: 600;
@@ -499,24 +519,51 @@ onMounted(async () => {
 }
 
 .rhd-action-btn:hover {
-	background: var(--color-background-hover);
+	background: #bae6fd;
+	color: #0c4a6e;
 }
 
 .rhd-action-btn--primary {
-	background: var(--color-primary-element, #00679e);
-	border-color: var(--color-primary-element, #00679e);
-	color: var(--color-primary-element-text, #ffffff);
+	background: #0284c7;
+	border-color: #0284c7;
+	color: #ffffff;
 }
 
 .rhd-action-btn--primary:hover {
-	filter: brightness(0.95);
+	background: #0369a1;
+	color: #ffffff;
 }
 
-.rhd-action-link {
-	font-size: 12px;
-	color: var(--color-primary-element, #00679e);
-	text-decoration: underline;
+.rhd-action-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 3px 9px;
+	border-radius: 5px;
+	font-size: 11px;
+	font-weight: 600;
+	text-decoration: none;
 	white-space: nowrap;
+	border: 1px solid transparent;
+}
+
+.rhd-action-pill--teal {
+	background: #f0fdfa;
+	color: #0f766e;
+	border-color: #99f6e4;
+}
+
+.rhd-action-pill--teal:hover {
+	background: #ccfbf1;
+}
+
+.rhd-action-pill--amber {
+	background: #fffbeb;
+	color: #b45309;
+	border-color: #fde68a;
+}
+
+.rhd-action-pill--amber:hover {
+	background: #fef3c7;
 }
 
 .rhd-empty-state {

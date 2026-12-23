@@ -633,6 +633,7 @@ const onRoadNumberInput = (val) => {
 	display: flex;
 	flex-direction: column;
 	gap: 20px;
+	color-scheme: light;
 }
 
 .rhd-grid {
@@ -737,9 +738,9 @@ const onRoadNumberInput = (val) => {
 }
 
 .rhd-radio-pill.is-active {
-	border-color: #00679e;
+	border-color: #38bdf8;
 	background: #e0f2fe;
-	color: #0c4a6e;
+	color: #0369a1;
 	font-weight: 600;
 }
 
