@@ -522,8 +522,8 @@ const handleClose = () => {
 .rhd-preview-bar {
 	padding: 12px 14px;
 	background: #f1f5f9;
-	border-left: 3px solid #00679e;
-	border-radius: 4px;
+	border: 5px solid #00679e;
+	border-radius: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
