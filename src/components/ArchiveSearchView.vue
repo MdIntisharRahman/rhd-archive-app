@@ -311,11 +311,14 @@ onMounted(async () => {
 	width: 100%;
 	max-width: 1560px;
 	margin: 0 auto;
-	padding: 20px 24px 40px;
+	padding: 24px 28px 44px;
 	display: flex;
 	flex-direction: column;
-	gap: 20px;
+	gap: 24px;
 	box-sizing: border-box;
+	background: #f8fafc;
+	color: #0f172a;
+	min-height: 100%;
 }
 
 .rhd-page-header {
@@ -324,15 +327,15 @@ onMounted(async () => {
 	align-items: flex-start;
 	gap: 16px;
 	flex-wrap: wrap;
-	padding-bottom: 14px;
-	border-bottom: 1px solid var(--color-border, #cbd5e1);
+	padding-bottom: 16px;
+	border-bottom: 1px solid #cbd5e1;
 }
 
 .rhd-header-title-group h1 {
 	margin: 0 0 6px;
 	font-size: 22px;
 	font-weight: 700;
-	color: var(--color-main-text);
+	color: #0f172a;
 }
 
 .rhd-header-scope {
@@ -341,12 +344,12 @@ onMounted(async () => {
 
 .rhd-scope-tag {
 	display: inline-block;
-	padding: 3px 10px;
+	padding: 4px 10px;
 	border-radius: 4px;
 	font-size: 12px;
 	font-weight: 600;
-	background: var(--color-background-hover, #e2e8f0);
-	color: var(--color-main-text);
+	background: #e2e8f0;
+	color: #1e293b;
 }
 
 .rhd-scope-tag--warn {
@@ -361,9 +364,9 @@ onMounted(async () => {
 }
 
 .rhd-filter-section {
-	padding: 16px 18px;
-	background: var(--color-background-hover, #f8fafc);
-	border: 1px solid var(--color-border, #cbd5e1);
+	padding: 22px 24px;
+	background: #f1f5f9;
+	border: 1px solid #cbd5e1;
 	border-radius: 8px;
 }
 

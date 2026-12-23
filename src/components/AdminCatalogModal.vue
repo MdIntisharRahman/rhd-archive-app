@@ -341,12 +341,14 @@ const deactivate = (type, id, label) => {
 
 <style scoped>
 .rhd-admin-modal {
-	padding: 20px 24px;
+	padding: 24px 28px;
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: 18px;
 	max-height: 82vh;
 	overflow-y: auto;
+	background: #f8fafc;
+	color: #0f172a;
 }
 
 .rhd-admin-header h2 {

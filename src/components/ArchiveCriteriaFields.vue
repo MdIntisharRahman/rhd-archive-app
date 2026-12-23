@@ -2,20 +2,20 @@
 	<div class="rhd-criteria-form">
 		<!-- Search-only top bar: Free-text keyword + Archive Root filter -->
 		<div v-if="mode === 'search'" class="rhd-grid rhd-grid--2">
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-keyword">Quick Keyword Search</label>
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">Quick Keyword Search</span>
 				<input
 					id="rhd-keyword"
 					type="text"
 					class="rhd-input"
 					:value="modelValue.q"
-					placeholder="Search project, package, zone, road, drawing no., note no., path..."
+					placeholder="Search project, package, zone, road, drawing no., note no., structure name..."
 					@input="updateField('q', $event.target.value)"
 				>
-			</div>
+			</label>
 
-			<div v-if="rootOptions.length > 1" class="rhd-field">
-				<label class="rhd-label" for="rhd-root-filter">Archive Root</label>
+			<label v-if="rootOptions.length > 1" class="rhd-field-label">
+				<span class="rhd-label-text">Archive Root</span>
 				<select
 					id="rhd-root-filter"
 					class="rhd-select"
@@ -31,12 +31,12 @@
 						{{ opt.label }}
 					</option>
 				</select>
-			</div>
+			</label>
 		</div>
 
 		<!-- Work Mode selector -->
-		<div class="rhd-field">
-			<span class="rhd-label">
+		<div class="rhd-field-group">
+			<span class="rhd-label-text">
 				Work Mode <span v-if="mode === 'create'" class="rhd-req">*</span>
 			</span>
 			<div class="rhd-radio-group" role="radiogroup" aria-label="Work Mode">
@@ -88,10 +88,10 @@
 			v-if="modelValue.work_mode === 'project' || (mode === 'search' && modelValue.work_mode === '')"
 			class="rhd-grid rhd-grid--2"
 		>
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-project-name">
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">
 					Project Name <span v-if="mode === 'create' && modelValue.work_mode === 'project'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<input
 					id="rhd-project-name"
 					type="text"
@@ -102,12 +102,12 @@
 					placeholder="e.g. Western Bangladesh Bridge Improvement Project"
 					@input="updateField('project_name', $event.target.value)"
 				>
-			</div>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-package-no">
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">
 					Package No. <span v-if="mode === 'create' && modelValue.work_mode === 'project'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<input
 					id="rhd-package-no"
 					type="text"
@@ -118,15 +118,15 @@
 					placeholder="e.g. PW-04"
 					@input="updateField('package_no', $event.target.value)"
 				>
-			</div>
+			</label>
 		</div>
 
 		<!-- Road Hierarchy: Zone, Circle, Division (from RHD Catalog DB with custom-value reminder) -->
 		<div class="rhd-grid rhd-grid--3">
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-zone">
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">
 					Road Zone <span v-if="mode === 'create'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<input
 					id="rhd-zone"
 					type="text"
@@ -141,15 +141,15 @@
 				<datalist id="rhd-zone-options">
 					<option v-for="z in zonesList" :key="z.id" :value="z.name" />
 				</datalist>
-				<p v-if="mode === 'create' && isCustomZone" class="rhd-custom-notice">
+				<span v-if="mode === 'create' && isCustomZone" class="rhd-custom-notice">
 					Custom Zone not in official RHD catalog. Verify spelling or ask an Administrator to add it.
-				</p>
-			</div>
+				</span>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-circle">
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">
 					Road Circle <span v-if="mode === 'create'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<input
 					id="rhd-circle"
 					type="text"
@@ -164,15 +164,15 @@
 				<datalist id="rhd-circle-options">
 					<option v-for="c in filteredCircles" :key="c.id" :value="c.name" />
 				</datalist>
-				<p v-if="mode === 'create' && isCustomCircle" class="rhd-custom-notice">
+				<span v-if="mode === 'create' && isCustomCircle" class="rhd-custom-notice">
 					Custom Circle not in official RHD catalog. Verify spelling or ask an Administrator to add it.
-				</p>
-			</div>
+				</span>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-division">
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">
 					Road Division <span v-if="mode === 'create'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<input
 					id="rhd-division"
 					type="text"
@@ -187,18 +187,18 @@
 				<datalist id="rhd-division-options">
 					<option v-for="d in filteredDivisions" :key="d.id" :value="d.name" />
 				</datalist>
-				<p v-if="mode === 'create' && isCustomDivision" class="rhd-custom-notice">
+				<span v-if="mode === 'create' && isCustomDivision" class="rhd-custom-notice">
 					Custom Division not in official RHD catalog. Verify spelling or ask an Administrator to add it.
-				</p>
-			</div>
+				</span>
+			</label>
 		</div>
 
 		<!-- Road Class, Road Number, Chainage km + m, Structure Type -->
 		<div class="rhd-grid rhd-grid--4">
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-road-class">
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">
 					Road Class <span v-if="mode === 'create'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<select
 					id="rhd-road-class"
 					class="rhd-select"
@@ -215,12 +215,12 @@
 						{{ rc.label }}
 					</option>
 				</select>
-			</div>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-road-number">
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">
 					Road Number <span v-if="mode === 'create'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<input
 					id="rhd-road-number"
 					type="text"
@@ -241,50 +241,56 @@
 						{{ r.road_name }}
 					</option>
 				</datalist>
-				<p v-if="mode === 'create' && isCustomRoadNumber" class="rhd-custom-notice">
+				<span v-if="mode === 'create' && isCustomRoadNumber" class="rhd-custom-notice">
 					Custom Road Number not in RHD catalog. Verify or ask an Administrator to register it.
-				</p>
-			</div>
+				</span>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-chainage-km">
+			<div class="rhd-field-group">
+				<span class="rhd-label-text">
 					Chainage (km + m) <span v-if="mode === 'create'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<div class="rhd-chainage-row">
-					<input
-						id="rhd-chainage-km"
-						type="number"
-						min="0"
-						step="1"
-						class="rhd-input"
-						:required="mode === 'create'"
-						:value="modelValue.chainage_km"
-						placeholder="km"
-						@input="updateField('chainage_km', $event.target.value)"
-					>
+					<label class="rhd-chainage-sublabel">
+						<span class="rhd-sr-only">Chainage (km)</span>
+						<input
+							id="rhd-chainage-km"
+							type="number"
+							min="0"
+							step="1"
+							class="rhd-input"
+							:required="mode === 'create'"
+							:value="modelValue.chainage_km"
+							placeholder="km"
+							@input="updateField('chainage_km', $event.target.value)"
+						>
+					</label>
 					<span class="rhd-chainage-plus">+</span>
-					<input
-						id="rhd-chainage-m"
-						type="number"
-						min="0"
-						max="999"
-						step="1"
-						class="rhd-input"
-						:required="mode === 'create'"
-						:value="modelValue.chainage_m"
-						placeholder="000"
-						@input="updateField('chainage_m', $event.target.value)"
-					>
+					<label class="rhd-chainage-sublabel">
+						<span class="rhd-sr-only">Chainage (m)</span>
+						<input
+							id="rhd-chainage-m"
+							type="number"
+							min="0"
+							max="999"
+							step="1"
+							class="rhd-input"
+							:required="mode === 'create'"
+							:value="modelValue.chainage_m"
+							placeholder="000"
+							@input="updateField('chainage_m', $event.target.value)"
+						>
+					</label>
 				</div>
 				<span v-if="formattedChainagePreview" class="rhd-hint">
 					Formatted: <strong>{{ formattedChainagePreview }}</strong>
 				</span>
 			</div>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-structure-type">
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">
 					Structure Type <span v-if="mode === 'create'" class="rhd-req">*</span>
-				</label>
+				</span>
 				<select
 					id="rhd-structure-type"
 					class="rhd-select"
@@ -301,13 +307,13 @@
 						{{ st.label }}
 					</option>
 				</select>
-			</div>
+			</label>
 		</div>
 
-		<!-- Engineering Metadata: Phase (search), GPS, Year, Drawing No., Note No. -->
-		<div class="rhd-grid rhd-grid--5">
-			<div v-if="mode === 'search'" class="rhd-field">
-				<label class="rhd-label" for="rhd-phase">Phase</label>
+		<!-- Engineering Metadata: Phase (search), GPS, Year, Drawing No., Note No., Name of the Structure -->
+		<div class="rhd-grid rhd-grid--3">
+			<label v-if="mode === 'search'" class="rhd-field-label">
+				<span class="rhd-label-text">Phase</span>
 				<select
 					id="rhd-phase"
 					class="rhd-select"
@@ -319,10 +325,10 @@
 					<option value="2">Phase 2</option>
 					<option value="3">Phase 3</option>
 				</select>
-			</div>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-gps-easting">GPS Easting</label>
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">GPS Easting</span>
 				<input
 					id="rhd-gps-easting"
 					type="text"
@@ -332,10 +338,10 @@
 					placeholder="e.g. 90.4125"
 					@input="updateField('gps_easting', $event.target.value)"
 				>
-			</div>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-gps-northing">GPS Northing</label>
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">GPS Northing</span>
 				<input
 					id="rhd-gps-northing"
 					type="text"
@@ -345,10 +351,10 @@
 					placeholder="e.g. 23.8103"
 					@input="updateField('gps_northing', $event.target.value)"
 				>
-			</div>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-year">Year</label>
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">Year</span>
 				<input
 					id="rhd-year"
 					type="number"
@@ -360,10 +366,10 @@
 					placeholder="e.g. 2026"
 					@input="updateField('entry_year', $event.target.value)"
 				>
-			</div>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-drawing-no">Drawing No.</label>
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">Drawing No.</span>
 				<input
 					id="rhd-drawing-no"
 					type="text"
@@ -373,10 +379,10 @@
 					placeholder="e.g. BDD-1/N5/2026/04"
 					@input="updateField('drawing_no', $event.target.value)"
 				>
-			</div>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-note-no">Note No.</label>
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">Note No.</span>
 				<input
 					id="rhd-note-no"
 					type="text"
@@ -386,10 +392,10 @@
 					placeholder="e.g. N-2026-118"
 					@input="updateField('note_no', $event.target.value)"
 				>
-			</div>
+			</label>
 
-			<div class="rhd-field">
-				<label class="rhd-label" for="rhd-struct-name">Name of the Structure</label>
+			<label class="rhd-field-label">
+				<span class="rhd-label-text">Name of the Structure</span>
 				<input
 					id="rhd-struct-name"
 					type="text"
@@ -399,7 +405,7 @@
 					placeholder="e.g. Turag River Bridge"
 					@input="updateField('struct_name', $event.target.value)"
 				>
-			</div>
+			</label>
 		</div>
 
 		<div v-if="mode === 'search'" class="rhd-search-bar-actions">
@@ -582,7 +588,6 @@ const formattedChainagePreview = computed(() => {
 
 const onZoneInput = (val) => {
 	const next = { ...props.modelValue, road_zone: val }
-	// If user picked a known zone whose circles do not contain current circle, clear circle/division
 	const zObj = zonesList.value.find((z) => z.name.toLowerCase() === val.trim().toLowerCase())
 	if (zObj && next.road_circle) {
 		const validCircle = (zObj.circles || []).some(
@@ -612,7 +617,6 @@ const onCircleInput = (val) => {
 
 const onRoadNumberInput = (val) => {
 	const next = { ...props.modelValue, road_number: val }
-	// Auto-sync Road Class if user picks a catalog road like "R-310" or "Z-1042"
 	const match = val.trim().match(/^([A-Za-z]+)-/)
 	if (match) {
 		const prefix = match[1].toUpperCase()
@@ -628,12 +632,12 @@ const onRoadNumberInput = (val) => {
 .rhd-criteria-form {
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: 20px;
 }
 
 .rhd-grid {
 	display: grid;
-	gap: 12px;
+	gap: 18px 20px;
 }
 
 .rhd-grid--2 {
@@ -648,11 +652,7 @@ const onRoadNumberInput = (val) => {
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.rhd-grid--5 {
-	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-}
-
-@media (max-width: 900px) {
+@media (max-width: 960px) {
 	.rhd-grid--2,
 	.rhd-grid--3,
 	.rhd-grid--4 {
@@ -660,66 +660,86 @@ const onRoadNumberInput = (val) => {
 	}
 }
 
-.rhd-field {
+.rhd-field-label,
+.rhd-field-group {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 7px;
+	margin: 0;
 }
 
-.rhd-label {
+.rhd-label-text {
 	font-size: 13px;
 	font-weight: 600;
-	color: var(--color-main-text);
+	color: #1e293b;
+	letter-spacing: 0.01em;
 }
 
 .rhd-req {
-	color: var(--color-error, #c92a2a);
+	color: #dc2626;
+}
+
+.rhd-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .rhd-input,
 .rhd-select {
 	width: 100%;
-	height: 38px;
-	padding: 6px 10px;
-	border: 1px solid var(--color-border-dark, #94a3b8);
-	border-radius: var(--border-radius, 6px);
-	background: var(--color-main-background, #ffffff);
-	color: var(--color-main-text, #1e293b);
+	height: 42px;
+	padding: 8px 12px;
+	border: 1px solid #cbd5e1;
+	border-radius: 6px;
+	background: #ffffff;
+	color: #0f172a;
 	font-size: 14px;
 	box-sizing: border-box;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rhd-input::placeholder {
+	color: #64748b;
 }
 
 .rhd-input:focus,
 .rhd-select:focus {
 	outline: none;
-	border-color: var(--color-primary-element, #00679e);
-	box-shadow: 0 0 0 2px rgba(0, 103, 158, 0.18);
+	border-color: #00679e;
+	box-shadow: 0 0 0 3px rgba(0, 103, 158, 0.15);
 }
 
 .rhd-radio-group {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 10px;
 }
 
 .rhd-radio-pill {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 7px 14px;
-	border: 1px solid var(--color-border-dark, #94a3b8);
+	gap: 7px;
+	padding: 8px 16px;
+	border: 1px solid #cbd5e1;
 	border-radius: 6px;
 	cursor: pointer;
 	font-size: 13px;
 	font-weight: 500;
-	background: var(--color-main-background, #ffffff);
-	color: var(--color-main-text);
+	background: #ffffff;
+	color: #1e293b;
 }
 
 .rhd-radio-pill.is-active {
-	border-color: var(--color-primary-element, #00679e);
-	background: var(--color-primary-element-light, #e6f2f8);
-	color: var(--color-primary-element-text-dark, #004c75);
+	border-color: #00679e;
+	background: #e0f2fe;
+	color: #0c4a6e;
 	font-weight: 600;
 }
 
@@ -727,22 +747,27 @@ const onRoadNumberInput = (val) => {
 	display: grid;
 	grid-template-columns: 1fr auto 1fr;
 	align-items: center;
-	gap: 6px;
+	gap: 8px;
+}
+
+.rhd-chainage-sublabel {
+	display: block;
+	margin: 0;
 }
 
 .rhd-chainage-plus {
 	font-weight: 700;
-	color: var(--color-text-maxcontrast, #475569);
+	color: #475569;
 }
 
 .rhd-hint {
 	font-size: 12px;
-	color: var(--color-text-maxcontrast, #475569);
+	color: #475569;
 }
 
 .rhd-custom-notice {
-	margin: 2px 0 0;
-	padding: 4px 8px;
+	margin-top: 2px;
+	padding: 5px 9px;
 	border-left: 3px solid #b45309;
 	background: #fef3c7;
 	color: #78350f;
@@ -753,7 +778,7 @@ const onRoadNumberInput = (val) => {
 
 .rhd-search-bar-actions {
 	display: flex;
-	gap: 10px;
-	padding-top: 4px;
+	gap: 12px;
+	padding-top: 6px;
 }
 </style>

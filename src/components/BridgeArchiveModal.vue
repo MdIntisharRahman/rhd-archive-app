@@ -177,16 +177,16 @@
 						<span class="rhd-label">Attach Files (Optional — streamed directly to archive storage)</span>
 					</div>
 					<div class="rhd-upload-grid">
-						<div class="rhd-field">
-							<label class="rhd-label-sm" for="rhd-upload-target">Target Leaf Folder</label>
+						<label class="rhd-field-label">
+							<span class="rhd-label-sm">Target Leaf Folder</span>
 							<select id="rhd-upload-target" v-model="uploadTarget" class="rhd-select-sm">
 								<option value="Attachment Documents">Attachment Documents (Default)</option>
 								<option value="Official Correspondence">Official Correspondence</option>
 							</select>
-						</div>
+						</label>
 
-						<div class="rhd-field">
-							<label class="rhd-label-sm" for="rhd-upload-subfolder">Optional Subfolder Inside Leaf</label>
+						<label class="rhd-field-label">
+							<span class="rhd-label-sm">Optional Subfolder Inside Leaf</span>
 							<input
 								id="rhd-upload-subfolder"
 								v-model="uploadSubfolder"
@@ -195,7 +195,7 @@
 								maxlength="100"
 								placeholder="e.g. CAD Drawings or Subsoil Report"
 							>
-						</div>
+						</label>
 					</div>
 
 					<div class="rhd-file-picker">
@@ -467,60 +467,62 @@ const handleClose = () => {
 
 <style scoped>
 .rhd-modal-body {
-	padding: 20px 24px;
+	padding: 26px 30px;
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	max-height: 82vh;
+	gap: 20px;
+	max-height: 84vh;
 	overflow-y: auto;
+	background: #f8fafc;
+	color: #0f172a;
 }
 
 .rhd-modal-header h2 {
-	margin: 0 0 4px;
+	margin: 0 0 6px;
 	font-size: 20px;
 	font-weight: 700;
-	color: var(--color-main-text);
+	color: #0f172a;
 }
 
 .rhd-modal-subtitle {
 	margin: 0;
 	font-size: 13px;
-	color: var(--color-text-maxcontrast);
+	color: #475569;
 }
 
 .rhd-form-container {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
+	gap: 22px;
 }
 
 .rhd-root-bar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 10px 12px;
-	background: var(--color-background-hover, #f1f5f9);
-	border: 1px solid var(--color-border, #cbd5e1);
+	padding: 12px 14px;
+	background: #f1f5f9;
+	border: 1px solid #cbd5e1;
 	border-radius: 6px;
 }
 
 .rhd-root-bar-left {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 12px;
 	flex-wrap: wrap;
 }
 
 .rhd-root-badge {
 	font-size: 13px;
 	font-weight: 600;
-	color: var(--color-primary-element-text-dark, #004c75);
+	color: #0c4a6e;
 }
 
 .rhd-preview-bar {
-	padding: 10px 12px;
-	background: var(--color-background-dark, #f8fafc);
-	border-left: 3px solid var(--color-primary-element, #00679e);
+	padding: 12px 14px;
+	background: #f1f5f9;
+	border-left: 3px solid #00679e;
 	border-radius: 4px;
 	display: flex;
 	flex-direction: column;
@@ -530,7 +532,7 @@ const handleClose = () => {
 .rhd-preview-label {
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--color-text-maxcontrast);
+	color: #475569;
 }
 
 .rhd-preview-path,
@@ -538,21 +540,21 @@ const handleClose = () => {
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 13px;
 	word-break: break-all;
-	color: var(--color-main-text);
+	color: #0f172a;
 }
 
 .rhd-upload-section {
-	border-top: 1px solid var(--color-border, #cbd5e1);
-	padding-top: 14px;
+	border-top: 1px solid #cbd5e1;
+	padding-top: 18px;
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	gap: 14px;
 }
 
 .rhd-upload-grid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 12px;
+	gap: 18px 20px;
 }
 
 @media (max-width: 720px) {
@@ -561,27 +563,42 @@ const handleClose = () => {
 	}
 }
 
+.rhd-field-label {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	margin: 0;
+}
+
 .rhd-label {
 	font-size: 13px;
 	font-weight: 600;
-	color: var(--color-main-text);
+	color: #1e293b;
 }
 
 .rhd-label-sm {
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
-	color: var(--color-text-maxcontrast);
+	color: #334155;
 }
 
 .rhd-input-sm,
 .rhd-select-sm {
-	height: 34px;
-	padding: 4px 10px;
-	border: 1px solid var(--color-border-dark, #94a3b8);
+	height: 40px;
+	padding: 6px 12px;
+	border: 1px solid #cbd5e1;
 	border-radius: 6px;
-	background: var(--color-main-background, #ffffff);
-	color: var(--color-main-text);
-	font-size: 13px;
+	background: #ffffff;
+	color: #0f172a;
+	font-size: 14px;
+	box-sizing: border-box;
+}
+
+.rhd-input-sm:focus,
+.rhd-select-sm:focus {
+	outline: none;
+	border-color: #00679e;
+	box-shadow: 0 0 0 3px rgba(0, 103, 158, 0.15);
 }
 
 .rhd-file-list {
