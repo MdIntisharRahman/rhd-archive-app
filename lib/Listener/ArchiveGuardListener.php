@@ -58,16 +58,21 @@ class ArchiveGuardListener implements IEventListener {
 
 		// Always allow raw WebDAV writes into ACQForm Data / acqform_data
 		$acqMount = ArchiveService::ACQFORM_MOUNT;
-		$execMount = ArchiveService::EXECUTIVE_MOUNT;
 		if (
 			$relPath === 'acqform_data'
 			|| str_starts_with($relPath, 'acqform_data/')
 			|| $relPath === $acqMount
 			|| str_starts_with($relPath, $acqMount . '/')
-			|| str_starts_with($relPath, $execMount . '/acqform_data')
-			|| str_starts_with($relPath, $execMount . '/' . $acqMount)
 		) {
 			return;
+		}
+		foreach (ArchiveService::EXECUTIVE_MOUNTS as $execMount) {
+			if (
+				str_starts_with($relPath, $execMount . '/acqform_data')
+				|| str_starts_with($relPath, $execMount . '/' . $acqMount)
+			) {
+				return;
+			}
 		}
 
 		if (!$this->isInsideProtectedArchiveRoot($relPath)) {
@@ -107,9 +112,10 @@ class ArchiveGuardListener implements IEventListener {
 				return true;
 			}
 		}
-		$execMount = ArchiveService::EXECUTIVE_MOUNT;
-		if ($relPath === $execMount || str_starts_with($relPath, $execMount . '/')) {
-			return true;
+		foreach (ArchiveService::EXECUTIVE_MOUNTS as $execMount) {
+			if ($relPath === $execMount || str_starts_with($relPath, $execMount . '/')) {
+				return true;
+			}
 		}
 		return false;
 	}

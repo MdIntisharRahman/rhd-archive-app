@@ -26,7 +26,16 @@ class ArchiveService {
 	public const LEAF_ATTACHMENTS = 'Attachment Documents';
 	public const METADATA_FILENAME = 'metadata.json';
 
-	public const EXECUTIVE_MOUNT = 'Approved Design Archive';
+	public const EXECUTIVE_MOUNT = 'Archive 2026-~';
+
+	/**
+	 * Executive unified mounts (checked in order; supports live TrueNAS mount and alias).
+	 */
+	public const EXECUTIVE_MOUNTS = [
+		'Archive 2026-~',
+		'Approved Design Archive',
+	];
+
 	public const ACQFORM_MOUNT = 'ACQForm Data';
 
 	/**
@@ -39,14 +48,14 @@ class ArchiveService {
 	];
 
 	/**
-	 * Mapping from canonical archive_root keys to executive sub-folder candidates under /Approved Design Archive.
+	 * Mapping from canonical archive_root keys to executive sub-folder candidates under /Archive 2026-~ (=> /mnt/01_archive).
 	 *
 	 * @var array<string, string[]>
 	 */
 	public const EXECUTIVE_SUBROOT_CANDIDATES = [
-		'BDD_1' => ['BDD_1', 'Archive BDD-1', 'BDD-1'],
-		'BDD_2' => ['BDD_2', 'Archive BDD-2', 'BDD-2'],
-		'BDD_3' => ['BDD_3', 'Archive BDD-3', 'BDD-3'],
+		'BDD_1' => ['BDD-1', 'BDD_1', 'Archive BDD-1'],
+		'BDD_2' => ['BDD-2', 'BDD_2', 'Archive BDD-2'],
+		'BDD_3' => ['BDD-3', 'BDD_3', 'Archive BDD-3'],
 		'acqform_data' => ['acqform_data', 'ACQForm Data'],
 	];
 
@@ -82,24 +91,27 @@ class ArchiveService {
 		$hasExecutive = false;
 		$mountMap = [];
 
-		// 1. Check executive unified mount: /Approved Design Archive
-		try {
-			$execNode = $userFolder->get(self::EXECUTIVE_MOUNT);
-			if ($execNode instanceof Folder) {
-				$hasExecutive = true;
-				foreach (self::EXECUTIVE_SUBROOT_CANDIDATES as $canonical => $candidates) {
-					$resolvedSub = $candidates[0];
-					foreach ($candidates as $candidate) {
-						if ($execNode->nodeExists($candidate)) {
-							$resolvedSub = $candidate;
-							break;
+		// 1. Check executive unified mount (/Archive 2026-~ or /Approved Design Archive)
+		foreach (self::EXECUTIVE_MOUNTS as $execMountName) {
+			try {
+				$execNode = $userFolder->get($execMountName);
+				if ($execNode instanceof Folder) {
+					$hasExecutive = true;
+					foreach (self::EXECUTIVE_SUBROOT_CANDIDATES as $canonical => $candidates) {
+						$resolvedSub = $candidates[0];
+						foreach ($candidates as $candidate) {
+							if ($execNode->nodeExists($candidate)) {
+								$resolvedSub = $candidate;
+								break;
+							}
 						}
+						$mountMap[$canonical] = '/' . $execMountName . '/' . $resolvedSub;
 					}
-					$mountMap[$canonical] = '/' . self::EXECUTIVE_MOUNT . '/' . $resolvedSub;
+					break;
 				}
+			} catch (NotFoundException) {
+				// User does not have this executive mount
 			}
-		} catch (NotFoundException) {
-			// User does not have executive mount
 		}
 
 		// 2. Check isolated top-level division mounts
@@ -187,17 +199,19 @@ class ArchiveService {
 				}
 			}
 
-			// Also check executive alias names inside /Approved Design Archive/...
-			if (str_starts_with($cleanCurrent . '/', '/' . self::EXECUTIVE_MOUNT . '/')) {
-				$rest = trim(substr($cleanCurrent, strlen('/' . self::EXECUTIVE_MOUNT)), '/');
-				$firstSeg = explode('/', $rest)[0] ?? '';
-				foreach (self::EXECUTIVE_SUBROOT_CANDIDATES as $canonical => $candidates) {
-					foreach ($candidates as $cand) {
-						if (strcasecmp($firstSeg, $cand) === 0 && isset($ctx['mountMap'][$canonical])) {
-							return [
-								'canonical' => $canonical,
-								'mountPath' => '/' . self::EXECUTIVE_MOUNT . '/' . $firstSeg,
-							];
+			// Also check executive alias names inside /Archive 2026-~ or /Approved Design Archive
+			foreach (self::EXECUTIVE_MOUNTS as $execMountName) {
+				if (str_starts_with($cleanCurrent . '/', '/' . $execMountName . '/')) {
+					$rest = trim(substr($cleanCurrent, strlen('/' . $execMountName)), '/');
+					$firstSeg = explode('/', $rest)[0] ?? '';
+					foreach (self::EXECUTIVE_SUBROOT_CANDIDATES as $canonical => $candidates) {
+						foreach ($candidates as $cand) {
+							if (strcasecmp($firstSeg, $cand) === 0 && isset($ctx['mountMap'][$canonical])) {
+								return [
+									'canonical' => $canonical,
+									'mountPath' => '/' . $execMountName . '/' . $firstSeg,
+								];
+							}
 						}
 					}
 				}
