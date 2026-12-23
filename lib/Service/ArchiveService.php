@@ -29,11 +29,10 @@ class ArchiveService {
 	public const EXECUTIVE_MOUNT = 'Archive 2026-~';
 
 	/**
-	 * Executive unified mounts (checked in order; supports live TrueNAS mount and alias).
+	 * Executive unified mounts.
 	 */
 	public const EXECUTIVE_MOUNTS = [
 		'Archive 2026-~',
-		'Approved Design Archive',
 	];
 
 	public const ACQFORM_MOUNT = 'ACQForm Data';
@@ -42,9 +41,9 @@ class ArchiveService {
 	 * Mapping from top-level division mount folder names to canonical archive_root keys.
 	 */
 	public const DIVISION_MOUNTS = [
-		'Archive BDD-1' => 'BDD_1',
-		'Archive BDD-2' => 'BDD_2',
-		'Archive BDD-3' => 'BDD_3',
+		'Archive BDD-1' => 'BDD-1',
+		'Archive BDD-2' => 'BDD-2',
+		'Archive BDD-3' => 'BDD-3',
 	];
 
 	/**
@@ -53,16 +52,16 @@ class ArchiveService {
 	 * @var array<string, string[]>
 	 */
 	public const EXECUTIVE_SUBROOT_CANDIDATES = [
-		'BDD_1' => ['BDD-1', 'BDD_1', 'Archive BDD-1'],
-		'BDD_2' => ['BDD-2', 'BDD_2', 'Archive BDD-2'],
-		'BDD_3' => ['BDD-3', 'BDD_3', 'Archive BDD-3'],
+		'BDD-1' => ['BDD-1', 'Archive BDD-1'],
+		'BDD-2' => ['BDD-2', 'Archive BDD-2'],
+		'BDD-3' => ['BDD-3', 'Archive BDD-3'],
 		'acqform_data' => ['acqform_data', 'ACQForm Data'],
 	];
 
 	public const CANONICAL_LABELS = [
-		'BDD_1' => 'Archive BDD-1 (BDD_1)',
-		'BDD_2' => 'Archive BDD-2 (BDD_2)',
-		'BDD_3' => 'Archive BDD-3 (BDD_3)',
+		'BDD-1' => 'Archive BDD-1 (BDD-1)',
+		'BDD-2' => 'Archive BDD-2 (BDD-2)',
+		'BDD-3' => 'Archive BDD-3 (BDD-3)',
 		'acqform_data' => 'ACQForm Data (acqform_data)',
 	];
 
@@ -91,7 +90,7 @@ class ArchiveService {
 		$hasExecutive = false;
 		$mountMap = [];
 
-		// 1. Check executive unified mount (/Archive 2026-~ or /Approved Design Archive)
+		// 1. Check executive unified mount (/Archive 2026-~)
 		foreach (self::EXECUTIVE_MOUNTS as $execMountName) {
 			try {
 				$execNode = $userFolder->get($execMountName);
@@ -199,7 +198,7 @@ class ArchiveService {
 				}
 			}
 
-			// Also check executive alias names inside /Archive 2026-~ or /Approved Design Archive
+			// Also check executive subfolder names inside /Archive 2026-~
 			foreach (self::EXECUTIVE_MOUNTS as $execMountName) {
 				if (str_starts_with($cleanCurrent . '/', '/' . $execMountName . '/')) {
 					$rest = trim(substr($cleanCurrent, strlen('/' . $execMountName)), '/');
@@ -227,8 +226,8 @@ class ArchiveService {
 			];
 		}
 
-		// 4. For multi-root users (executives), default to BDD_1 if available, otherwise first root
-		$defaultCanonical = isset($ctx['mountMap']['BDD_1']) ? 'BDD_1' : array_key_first($ctx['mountMap']);
+		// 4. For multi-root users (executives), default to BDD-1 if available, otherwise first root
+		$defaultCanonical = isset($ctx['mountMap']['BDD-1']) ? 'BDD-1' : array_key_first($ctx['mountMap']);
 		return [
 			'canonical' => $defaultCanonical,
 			'mountPath' => $ctx['mountMap'][$defaultCanonical],
@@ -956,9 +955,9 @@ class ArchiveService {
 	private function normalizeCanonicalRoot(string $raw): ?string {
 		$upper = strtoupper(str_replace(['-', ' '], '_', trim($raw)));
 		return match ($upper) {
-			'BDD_1', 'BDD1', 'ARCHIVE_BDD_1', 'BRIDGE_DESIGN_DIVISION_1' => 'BDD_1',
-			'BDD_2', 'BDD2', 'ARCHIVE_BDD_2', 'BRIDGE_DESIGN_DIVISION_2' => 'BDD_2',
-			'BDD_3', 'BDD3', 'ARCHIVE_BDD_3', 'BRIDGE_DESIGN_DIVISION_3' => 'BDD_3',
+			'BDD_1', 'BDD1', 'ARCHIVE_BDD_1' => 'BDD-1',
+			'BDD_2', 'BDD2', 'ARCHIVE_BDD_2' => 'BDD-2',
+			'BDD_3', 'BDD3', 'ARCHIVE_BDD_3' => 'BDD-3',
 			'ACQFORM_DATA', 'ACQFORM' => 'acqform_data',
 			default => null,
 		};

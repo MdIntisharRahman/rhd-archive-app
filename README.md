@@ -16,7 +16,7 @@ Production-ready custom Nextcloud application (Nextcloud 29–35+, PHP 8.1+, Pos
   - **Administrators only** can add/deactivate Zones, Circles, Divisions, Road Numbers, and Dropdown options directly from the **Manage Catalog (Admin)** modal in **RHD Archive Search**.
 - **Dedicated Archive Search App & Strict Division RBAC:**
   - Top navigation entry (**RHD Archive Search**) sharing the exact same criteria fields.
-  - Dynamically scopes SQL results to the logged-in user's Nextcloud mounts (`/Bridge Design Division-1|2|3` or `/Approved Design Archive`) and resolves live `fileId` links for both **Open Folder** and **Open in New Tab**.
+  - Dynamically scopes SQL results to the logged-in user's Nextcloud mounts (`/Archive BDD-1|2|3` or `/Archive 2026-~`) and resolves live `fileId` links for both **Open Folder** and **Open in New Tab**.
   - Streaming UTF-8 **CSV Export** with spreadsheet formula-injection neutralization.
 - **OCS v2 API for `acqform.rhdbridge.com`:** See [INTEGRATION_ACQFORM.md](./INTEGRATION_ACQFORM.md).
 - **Opt-In Raw Creation Guard (`ArchiveGuardListener`):** Disabled by default (`enforce_guard = 0`).
@@ -48,8 +48,8 @@ docker exec -u www-data nextcloud php occ migrations:status rhd_bridge_archive_e
 ```
 
 3. Verify external storage mounts match the expected names:
-   - Division groups: `/Archive BDD-1` (`BDD_1`), `/Archive BDD-2` (`BDD_2`), `/Archive BDD-3` (`BDD_3`).
-   - Executive group: `/Approved Design Archive` (containing `BDD_1`, `BDD_2`, `BDD_3`, `acqform_data`).
+   - Division groups: `/Archive BDD-1` (`BDD-1`), `/Archive BDD-2` (`BDD-2`), `/Archive BDD-3` (`BDD-3`).
+   - Executive group: `/Archive 2026-~` (containing `BDD-1`, `BDD-2`, `BDD-3`, `acqform_data`).
    - ACQForm service account: `/ACQForm Data` (`acqform_data`).
 
 4. **(Optional) Enable Raw Creation Guard:**

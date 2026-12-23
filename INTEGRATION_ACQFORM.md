@@ -4,7 +4,7 @@ The `rhd_bridge_archive_entry_app` app exposes authenticated Nextcloud **OCS v2*
 
 ## Authentication Setup
 
-1. In Nextcloud, create or use the service user `acqform_svc` and assign it access to its target mount (e.g., `/Approved Design Archive`, `/ACQForm Data`, or `/Archive BDD-1|2|3`).
+1. In Nextcloud, create or use the service user `acqform_svc` and assign it access to its target mount (e.g., `/Archive 2026-~`, `/ACQForm Data`, or `/Archive BDD-1|2|3`).
 2. Generate a **Nextcloud App Password** under **Personal Settings → Security → Devices & sessions**.
 3. Send every request with:
    - `Authorization: Basic base64("acqform_svc:APP_PASSWORD")`
@@ -36,7 +36,7 @@ curl -sS -u "acqform_svc:YOUR_APP_PASSWORD" \
   -H "Content-Type: application/json" \
   -X POST "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/check?format=json" \
   -d '{
-    "archive_root": "BDD_1",
+    "archive_root": "BDD-1",
     "work_mode": "zonal",
     "road_zone": "Dhaka Zone",
     "road_circle": "Dhaka",
@@ -55,7 +55,7 @@ curl -sS -u "acqform_svc:YOUR_APP_PASSWORD" \
   -H "OCS-APIRequest: true" \
   -H "Accept: application/json" \
   -X POST "https://cloud.rhdbridge.com/ocs/v2.php/apps/rhd_bridge_archive_entry_app/api/v1/commit?format=json" \
-  -F "archive_root=BDD_1" \
+  -F "archive_root=BDD-1" \
   -F "resolution=create" \
   -F "work_mode=project" \
   -F "project_name=Western Bridge Improvement Project" \
