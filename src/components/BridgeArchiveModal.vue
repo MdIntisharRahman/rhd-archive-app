@@ -601,6 +601,14 @@ const handleClose = () => {
 	box-shadow: 0 0 0 3px rgba(0, 103, 158, 0.15);
 }
 
+.rhd-file-picker {
+	padding: 3px 0;
+}
+
+.rhd-file-picker input[type='file'] {
+	padding: 3px 0;
+}
+
 .rhd-file-list {
 	list-style: none;
 	margin: 0;
