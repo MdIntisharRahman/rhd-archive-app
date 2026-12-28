@@ -152,7 +152,7 @@
 									>
 										Open in New Tab
 									</a>
-									<a
+									<!-- <a
 										v-if="row.document_folder_urls?.scanned_drawings"
 										:href="row.document_folder_urls.scanned_drawings"
 										target="_blank"
@@ -201,7 +201,7 @@
 										title="Open Official Correspondence in New Tab"
 									>
 										Correspondence
-									</a>
+									</a> -->
 								</div>
 								<span v-else class="rhd-cell-sub">Unavailable</span>
 							</td>
