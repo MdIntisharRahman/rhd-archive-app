@@ -324,6 +324,8 @@
 					<option value="1">Phase 1</option>
 					<option value="2">Phase 2</option>
 					<option value="3">Phase 3</option>
+					<option value="4">Phase 4</option>
+					<option value="5">Phase 5</option>
 				</select>
 			</label>
 
@@ -409,19 +411,18 @@
 		</div>
 
 		<div v-if="mode === 'search'" class="rhd-search-bar-actions">
-			<NcButton type="primary" native-type="submit">
+			<button type="submit" class="rhd-form-btn rhd-form-btn--primary">
 				Search Archive
-			</NcButton>
-			<NcButton type="secondary" native-type="button" @click="$emit('reset')">
+			</button>
+			<button type="button" class="rhd-form-btn rhd-form-btn--secondary" @click="$emit('reset')">
 				Reset Filters
-			</NcButton>
+			</button>
 		</div>
 	</div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import NcButton from '@nextcloud/vue/components/NcButton'
 
 const props = defineProps({
 	modelValue: {
@@ -698,7 +699,7 @@ const onRoadNumberInput = (val) => {
 	height: 42px;
 	padding: 8px 12px;
 	border: 1px solid #cbd5e1;
-	border-radius: 6px;
+	border-radius: 0;
 	background: #ffffff;
 	color: #0f172a;
 	font-size: 14px;
@@ -729,12 +730,18 @@ const onRoadNumberInput = (val) => {
 	gap: 7px;
 	padding: 8px 16px;
 	border: 1px solid #cbd5e1;
-	border-radius: 6px;
+	border-radius: 0;
 	cursor: pointer;
 	font-size: 13px;
 	font-weight: 500;
 	background: #ffffff;
 	color: #1e293b;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.rhd-radio-pill:hover {
+	background: #f1f5f9;
+	border-color: #94a3b8;
 }
 
 .rhd-radio-pill.is-active {
@@ -781,5 +788,39 @@ const onRoadNumberInput = (val) => {
 	display: flex;
 	gap: 12px;
 	padding-top: 6px;
+}
+
+.rhd-form-btn {
+	height: 40px;
+	padding: 0 18px;
+	border-radius: 0;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	border: 1px solid transparent;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.rhd-form-btn--primary {
+	background: #0284c7;
+	border-color: #0284c7;
+	color: #ffffff;
+}
+
+.rhd-form-btn--primary:hover {
+	background: #0369a1;
+	border-color: #0369a1;
+}
+
+.rhd-form-btn--secondary {
+	background: #ffffff;
+	border-color: #94a3b8;
+	color: #334155;
+}
+
+.rhd-form-btn--secondary:hover {
+	background: #e2e8f0;
+	border-color: #64748b;
+	color: #0f172a;
 }
 </style>

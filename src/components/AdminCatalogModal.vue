@@ -407,10 +407,10 @@ const deactivate = (type, id, label) => {
 .rhd-select-sm {
 	height: 36px;
 	padding: 4px 10px;
-	border: 1px solid var(--color-border-dark, #94a3b8);
-	border-radius: 6px;
-	background: var(--color-main-background);
-	color: var(--color-main-text);
+	border: 1px solid #cbd5e1;
+	border-radius: 0;
+	background: #ffffff;
+	color: #0f172a;
 	font-size: 13px;
 	min-width: 150px;
 	flex: 1;

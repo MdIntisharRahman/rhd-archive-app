@@ -318,12 +318,12 @@ class ArchiveService {
 			throw new InvalidArgumentException('Structure Type must be one of: ' . implode(', ', $allowedTypes));
 		}
 
-		// Optional phase_number
+		// Optional phase_number (1..5)
 		$phaseNumber = null;
 		if (isset($input['phase_number']) && $input['phase_number'] !== '' && $input['phase_number'] !== null) {
 			$phaseInt = (int)$input['phase_number'];
-			if (!in_array($phaseInt, [1, 2, 3], true)) {
-				throw new InvalidArgumentException('Phase must be 1, 2, or 3.');
+			if (!in_array($phaseInt, [1, 2, 3, 4, 5], true)) {
+				throw new InvalidArgumentException('Phase must be between 1 and 5.');
 			}
 			$phaseNumber = $phaseInt;
 		}
@@ -420,7 +420,7 @@ class ArchiveService {
 			$node = $userFolder->get($fullBasePath);
 			if ($node instanceof Folder) {
 				$exists = true;
-				foreach ([1, 2, 3] as $phase) {
+				foreach ([1, 2, 3, 4, 5] as $phase) {
 					if ($node->nodeExists('Phase ' . $phase)) {
 						$existingPhases[] = $phase;
 					}
@@ -430,7 +430,7 @@ class ArchiveService {
 			$exists = false;
 		}
 
-		$availablePhases = array_values(array_diff([1, 2, 3], $existingPhases));
+		$availablePhases = array_values(array_diff([1, 2, 3, 4, 5], $existingPhases));
 
 		return [
 			'exists' => $exists,
@@ -473,7 +473,7 @@ class ArchiveService {
 		$phaseNumber = $validated['phase_number'];
 		if ($resolution === 'new_phase') {
 			if ($phaseNumber === null) {
-				throw new InvalidArgumentException('A Phase number (1, 2, or 3) must be selected when creating a new phase.');
+				throw new InvalidArgumentException('A Phase number (1 to 5) must be selected when creating a new phase.');
 			}
 		}
 
@@ -839,7 +839,7 @@ class ArchiveService {
 		// Fallback: infer taxonomy from path segments (Zonal = 6 or 7 segments, Project = 8 or 9 segments)
 		$parts = explode('/', $relPath);
 		$phaseNumber = null;
-		if (count($parts) >= 7 && preg_match('/^Phase\s+([1-3])$/i', end($parts), $m) === 1) {
+		if (count($parts) >= 7 && preg_match('/^Phase\s+([1-5])$/i', end($parts), $m) === 1) {
 			$phaseNumber = (int)$m[1];
 			array_pop($parts);
 		}

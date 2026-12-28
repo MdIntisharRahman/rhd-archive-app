@@ -93,7 +93,7 @@
 								<label for="rhd-new-phase-select">Select Phase:</label>
 								<select id="rhd-new-phase-select" v-model="selectedNewPhase" class="rhd-select-sm">
 									<option
-										v-for="p in [1, 2, 3]"
+										v-for="p in [1, 2, 3, 4, 5]"
 										:key="p"
 										:value="p"
 										:disabled="checkResult.existing_phases.includes(p)"
@@ -720,7 +720,7 @@ const handleClose = () => {
 	height: 34px;
 	padding: 4px 10px;
 	border: 1px solid #cbd5e1;
-	border-radius: 5px;
+	border-radius: 0;
 	background: #ffffff;
 	color: #0f172a;
 	font-size: 12px;
@@ -799,7 +799,7 @@ const handleClose = () => {
 	height: 40px;
 	padding: 6px 12px;
 	border: 1px solid #bae6fd;
-	border-radius: 6px;
+	border-radius: 0;
 	background: #ffffff;
 	color: #0f172a;
 	font-size: 14px;
@@ -820,7 +820,7 @@ const handleClose = () => {
 	background: #f0f9ff;
 	color: #0f172a;
 	border: 1px solid #bae6fd;
-	border-radius: 6px;
+	border-radius: 0;
 	font-size: 13px;
 	color-scheme: light;
 	box-sizing: border-box;
@@ -830,7 +830,7 @@ const handleClose = () => {
 	margin-right: 12px;
 	padding: 6px 14px;
 	border: 1px solid #7dd3fc;
-	border-radius: 5px;
+	border-radius: 0;
 	background: #e0f2fe;
 	color: #0369a1;
 	font-weight: 600;

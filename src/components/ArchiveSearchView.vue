@@ -17,27 +17,30 @@
 			</div>
 
 			<div class="rhd-header-actions">
-				<NcButton
-					type="secondary"
+				<button
+					type="button"
+					class="rhd-toolbar-btn rhd-toolbar-btn--teal"
 					:disabled="syncing || loading"
 					@click="syncArchiveIndex"
 				>
 					{{ syncing ? 'Syncing Index...' : 'Sync Archive Index' }}
-				</NcButton>
-				<NcButton
+				</button>
+				<button
 					v-if="isAdmin"
-					type="secondary"
+					type="button"
+					class="rhd-toolbar-btn rhd-toolbar-btn--amber"
 					@click="showAdminModal = true"
 				>
 					Manage Catalog (Admin)
-				</NcButton>
-				<NcButton
-					type="secondary"
+				</button>
+				<button
+					type="button"
+					class="rhd-toolbar-btn rhd-toolbar-btn--sky"
 					:disabled="loading || total === 0"
 					@click="downloadCsv"
 				>
 					Download CSV
-				</NcButton>
+				</button>
 			</div>
 		</header>
 
@@ -145,7 +148,7 @@
 										rel="noopener noreferrer"
 										class="rhd-action-btn"
 									>
-										New Tab
+										Open in New Tab
 									</a>
 									<a
 										v-if="row.document_folder_urls?.scanned_drawings"
@@ -402,7 +405,7 @@ onMounted(async () => {
 .rhd-scope-tag {
 	display: inline-block;
 	padding: 4px 12px;
-	border-radius: 6px;
+	border-radius: 0;
 	font-size: 12px;
 	font-weight: 600;
 	background: #ccfbf1;
@@ -420,6 +423,61 @@ onMounted(async () => {
 	display: flex;
 	gap: 10px;
 	align-items: center;
+	flex-wrap: wrap;
+}
+
+.rhd-toolbar-btn {
+	height: 38px;
+	padding: 0 16px;
+	border-radius: 0;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	background: #ffffff;
+	border: 1px solid #cbd5e1;
+	color: #0f172a;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.rhd-toolbar-btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.rhd-toolbar-btn--teal {
+	border-color: #5eead4;
+	color: #0f766e;
+	background: #f0fdfa;
+}
+
+.rhd-toolbar-btn--teal:hover:not(:disabled) {
+	background: #ccfbf1;
+	border-color: #14b8a6;
+	color: #115e59;
+}
+
+.rhd-toolbar-btn--amber {
+	border-color: #fcd34d;
+	color: #92400e;
+	background: #fffbeb;
+}
+
+.rhd-toolbar-btn--amber:hover:not(:disabled) {
+	background: #fef3c7;
+	border-color: #f59e0b;
+	color: #78350f;
+}
+
+.rhd-toolbar-btn--sky {
+	border-color: #7dd3fc;
+	color: #0369a1;
+	background: #f0f9ff;
+}
+
+.rhd-toolbar-btn--sky:hover:not(:disabled) {
+	background: #e0f2fe;
+	border-color: #0284c7;
+	color: #0c4a6e;
 }
 
 .rhd-filter-section {
@@ -492,20 +550,21 @@ onMounted(async () => {
 .rhd-mode-badge {
 	display: inline-block;
 	padding: 3px 9px;
-	border-radius: 5px;
+	border-radius: 0;
 	font-size: 11px;
 	font-weight: 600;
+	background: transparent;
 	border: 1px solid transparent;
 }
 
 .rhd-mode-badge--zonal {
-	background: #dcfce7;
+	background: transparent;
 	color: #166534;
 	border-color: #86efac;
 }
 
 .rhd-mode-badge--project {
-	background: #fef3c7;
+	background: transparent;
 	color: #92400e;
 	border-color: #fcd34d;
 }
@@ -513,10 +572,10 @@ onMounted(async () => {
 .rhd-root-chip {
 	display: inline-block;
 	padding: 3px 8px;
-	border-radius: 5px;
+	border-radius: 0;
 	font-size: 11px;
 	font-weight: 600;
-	background: #e0f2fe;
+	background: transparent;
 	color: #0369a1;
 	border: 1px solid #7dd3fc;
 }
@@ -538,29 +597,32 @@ onMounted(async () => {
 	display: inline-flex;
 	align-items: center;
 	padding: 5px 11px;
-	border-radius: 5px;
-	background: #e0f2fe;
+	border-radius: 0;
+	background: transparent;
 	border: 1px solid #7dd3fc;
 	color: #0369a1;
 	text-decoration: none;
 	font-size: 12px;
 	font-weight: 600;
 	white-space: nowrap;
+	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .rhd-action-btn:hover {
-	background: #bae6fd;
+	background: #e0f2fe;
+	border-color: #0284c7;
 	color: #0c4a6e;
 }
 
 .rhd-action-btn--primary {
-	background: #0284c7;
+	background: transparent;
 	border-color: #0284c7;
-	color: #ffffff;
+	color: #0284c7;
 }
 
 .rhd-action-btn--primary:hover {
-	background: #0369a1;
+	background: #0284c7;
+	border-color: #0284c7;
 	color: #ffffff;
 }
 
@@ -568,16 +630,18 @@ onMounted(async () => {
 	display: inline-flex;
 	align-items: center;
 	padding: 3px 9px;
-	border-radius: 5px;
+	border-radius: 0;
+	background: transparent;
 	font-size: 11px;
 	font-weight: 600;
 	text-decoration: none;
 	white-space: nowrap;
 	border: 1px solid transparent;
+	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .rhd-action-pill--sky {
-	background: #f0f9ff;
+	background: transparent;
 	color: #0369a1;
 	border-color: #bae6fd;
 }
@@ -587,7 +651,7 @@ onMounted(async () => {
 }
 
 .rhd-action-pill--teal {
-	background: #f0fdfa;
+	background: transparent;
 	color: #0f766e;
 	border-color: #99f6e4;
 }
@@ -597,7 +661,7 @@ onMounted(async () => {
 }
 
 .rhd-action-pill--amber {
-	background: #fffbeb;
+	background: transparent;
 	color: #b45309;
 	border-color: #fde68a;
 }
@@ -607,7 +671,7 @@ onMounted(async () => {
 }
 
 .rhd-action-pill--mint {
-	background: #f0fdf4;
+	background: transparent;
 	color: #166534;
 	border-color: #bbf7d0;
 }
@@ -617,7 +681,7 @@ onMounted(async () => {
 }
 
 .rhd-action-pill--rose {
-	background: #fff1f2;
+	background: transparent;
 	color: #9f1239;
 	border-color: #fecdd3;
 }
