@@ -449,7 +449,7 @@ const deactivate = (type, id, label) => {
 	background: #fee2e2;
 	border-left: 3px solid #dc2626;
 	color: #7f1d1d;
-	border-radius: 4px;
+	/* border-radius: 4px; */
 	font-size: 13px;
 }
 

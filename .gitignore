@@ -4,3 +4,4 @@ js/*.map
 Thumbs.db
 *.log
 .env
+rhd_bridge_archive.code-workspace

@@ -90,13 +90,15 @@
 						<tr v-for="row in items" :key="row.id">
 							<td>
 								<div class="rhd-cell-primary">
-									<span
+									{{ row.work_mode === 'project' ? 'Project Work' : 'Zonal Demand' }} @ {{ row.archive_root }}
+
+									<!-- <span
 										class="rhd-mode-badge"
 										:class="row.work_mode === 'project' ? 'rhd-mode-badge--project' : 'rhd-mode-badge--zonal'"
 									>
 										{{ row.work_mode === 'project' ? 'Project Work' : 'Zonal Demand' }}
 									</span>
-									<span class="rhd-root-chip">{{ row.archive_root }}</span>
+									<span class="rhd-root-chip">{{ row.archive_root }}</span> -->
 								</div>
 								<div v-if="row.project_name || row.package_no" class="rhd-cell-sub">
 									{{ row.project_name || '—' }}
@@ -131,7 +133,7 @@
 							</td>
 
 							<td>
-								<span v-if="row.gps_easting || row.gps_northing" class="rhd-mono">
+								<span v-if="row.gps_easting || row.gps_northing">
 									{{ row.gps_easting || '—' }}, {{ row.gps_northing || '—' }}
 								</span>
 								<span v-else>—</span>
@@ -404,13 +406,13 @@ onMounted(async () => {
 
 .rhd-scope-tag {
 	display: inline-block;
-	padding: 4px 12px;
+	/* padding: 4px 12px; */
 	border-radius: 0;
-	font-size: 12px;
+	font-size: 17px;
 	font-weight: 600;
-	background: #ccfbf1;
+	/* background: #ccfbf1; */
 	color: #115e59;
-	border: 1px solid #99f6e4;
+	/* border: 1px solid #99f6e4; */
 }
 
 .rhd-scope-tag--warn {
@@ -554,7 +556,7 @@ onMounted(async () => {
 	font-size: 11px;
 	font-weight: 600;
 	background: transparent;
-	border: 1px solid transparent;
+	/* border: 1px solid transparent; */
 }
 
 .rhd-mode-badge--zonal {
@@ -577,7 +579,7 @@ onMounted(async () => {
 	font-weight: 600;
 	background: transparent;
 	color: #0369a1;
-	border: 1px solid #7dd3fc;
+	/* border: 1px solid #7dd3fc; */
 }
 
 .rhd-mono {
@@ -703,7 +705,7 @@ onMounted(async () => {
 	background: #fee2e2;
 	border-left: 3px solid #dc2626;
 	color: #7f1d1d;
-	border-radius: 4px;
+	/* border-radius: 4px; */
 	font-size: 13px;
 }
 
@@ -719,5 +721,11 @@ onMounted(async () => {
 	font-size: 13px;
 	font-weight: 600;
 	color: var(--color-main-text);
+}
+</style>
+
+<style>
+.toastify.dialogs {
+	border-radius: 0 !important;
 }
 </style>

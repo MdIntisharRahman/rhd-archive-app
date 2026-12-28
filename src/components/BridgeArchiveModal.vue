@@ -559,9 +559,9 @@ const handleClose = () => {
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 14px;
-	background: #ecfeff;
-	border: 1px solid #a5f3fc;
-	border-radius: 6px;
+	/* background: #ecfeff; */
+	border: 1px solid #353030;
+	/* border-radius: 6px; */
 }
 
 .rhd-root-bar-left {
@@ -661,41 +661,41 @@ const handleClose = () => {
 
 .rhd-category-badge {
 	display: inline-block;
-	padding: 4px 11px;
-	border-radius: 5px;
-	font-size: 13px;
+	/* padding: 0px 11px; */
+	/* border-radius: 5px; */
+	font-size: 17px;
 	font-weight: 600;
-	border: 1px solid transparent;
+	/* border: 1px solid transparent; */
 }
 
 .rhd-category-badge--sky {
-	background: #e0f2fe;
+	/* background: #e0f2fe; */
 	color: #0369a1;
-	border-color: #7dd3fc;
+	/* border-color: #7dd3fc; */
 }
 
 .rhd-category-badge--teal {
-	background: #ccfbf1;
+	/* background: #ccfbf1; */
 	color: #115e59;
-	border-color: #5eead4;
+	/* border-color: #5eead4; */
 }
 
 .rhd-category-badge--amber {
-	background: #fef3c7;
+	/* background: #fef3c7; */
 	color: #92400e;
-	border-color: #fcd34d;
+	/* border-color: #fcd34d; */
 }
 
 .rhd-category-badge--mint {
-	background: #dcfce7;
+	/* background: #dcfce7; */
 	color: #166534;
-	border-color: #86efac;
+	/* border-color: #86efac; */
 }
 
 .rhd-category-badge--rose {
-	background: #ffe4e6;
+	/* background: #ffe4e6; */
 	color: #9f1239;
-	border-color: #fda4af;
+	/* border-color: #fda4af; */
 }
 
 .rhd-count-pill {
@@ -816,7 +816,7 @@ const handleClose = () => {
 
 .rhd-file-picker input[type='file'] {
 	width: 100%;
-	padding: 5px 7px;
+	padding: 3px 11px;
 	background: #f0f9ff;
 	color: #0f172a;
 	border: 1px solid #bae6fd;
@@ -930,7 +930,7 @@ const handleClose = () => {
 	background: #fee2e2;
 	border-left: 3px solid #dc2626;
 	color: #7f1d1d;
-	border-radius: 4px;
+	/* border-radius: 4px; */
 	font-size: 13px;
 }
 
@@ -965,5 +965,11 @@ const handleClose = () => {
 
 .rhd-link-btn:hover {
 	background: #bae6fd;
+}
+</style>
+
+<style>
+.toastify.dialogs {
+	border-radius: 0 !important;
 }
 </style>

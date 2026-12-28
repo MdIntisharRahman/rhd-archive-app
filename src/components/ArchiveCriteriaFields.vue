@@ -277,7 +277,7 @@
 							class="rhd-input"
 							:required="mode === 'create'"
 							:value="modelValue.chainage_m"
-							placeholder="000"
+							placeholder="m"
 							@input="updateField('chainage_m', $event.target.value)"
 						>
 					</label>
@@ -330,12 +330,15 @@
 			</label>
 
 			<label class="rhd-field-label">
-				<span class="rhd-label-text">GPS Easting</span>
+				<span class="rhd-label-text">GPS Easting
+					<span v-if="mode === 'create'" class="rhd-req">*</span>
+				</span>
 				<input
 					id="rhd-gps-easting"
 					type="text"
 					class="rhd-input"
 					maxlength="40"
+					:required="mode === 'create'"
 					:value="modelValue.gps_easting"
 					placeholder="e.g. 90.4125"
 					@input="updateField('gps_easting', $event.target.value)"
@@ -343,12 +346,15 @@
 			</label>
 
 			<label class="rhd-field-label">
-				<span class="rhd-label-text">GPS Northing</span>
+				<span class="rhd-label-text">GPS Northing
+					<span v-if="mode === 'create'" class="rhd-req">*</span>
+				</span>
 				<input
 					id="rhd-gps-northing"
 					type="text"
 					class="rhd-input"
 					maxlength="40"
+					:required="mode === 'create'"
 					:value="modelValue.gps_northing"
 					placeholder="e.g. 23.8103"
 					@input="updateField('gps_northing', $event.target.value)"
@@ -356,7 +362,9 @@
 			</label>
 
 			<label class="rhd-field-label">
-				<span class="rhd-label-text">Year</span>
+				<span class="rhd-label-text">Year
+					<span v-if="mode === 'create'" class="rhd-req">*</span>
+				</span>
 				<input
 					id="rhd-year"
 					type="number"
@@ -364,6 +372,7 @@
 					max="2100"
 					step="1"
 					class="rhd-input"
+					:required="mode === 'create'"
 					:value="modelValue.entry_year"
 					placeholder="e.g. 2026"
 					@input="updateField('entry_year', $event.target.value)"
@@ -371,12 +380,15 @@
 			</label>
 
 			<label class="rhd-field-label">
-				<span class="rhd-label-text">Drawing No.</span>
+				<span class="rhd-label-text">Drawing No.
+					<span v-if="mode === 'create'" class="rhd-req">*</span>
+				</span>
 				<input
 					id="rhd-drawing-no"
 					type="text"
 					class="rhd-input"
 					maxlength="120"
+					:required="mode === 'create'"
 					:value="modelValue.drawing_no"
 					placeholder="e.g. BDD-1/N5/2026/04"
 					@input="updateField('drawing_no', $event.target.value)"
@@ -728,7 +740,7 @@ const onRoadNumberInput = (val) => {
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
-	padding: 8px 16px;
+	padding: 0px 27px;
 	border: 1px solid #cbd5e1;
 	border-radius: 0;
 	cursor: pointer;
@@ -781,7 +793,7 @@ const onRoadNumberInput = (val) => {
 	color: #78350f;
 	font-size: 12px;
 	line-height: 1.35;
-	border-radius: 2px;
+	/* border-radius: 2px; */
 }
 
 .rhd-search-bar-actions {
