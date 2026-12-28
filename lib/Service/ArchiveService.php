@@ -483,9 +483,13 @@ class ArchiveService {
 		if (!in_array($uploadTargetLeaf, $allowedTargets, true)) {
 			$uploadTargetLeaf = self::FOLDER_SCANNED_DRAWINGS;
 		}
-		$uploadSubfolder = null;
-		if (isset($input['upload_subfolder']) && trim((string)$input['upload_subfolder']) !== '') {
-			$uploadSubfolder = $this->sanitizeSegment((string)$input['upload_subfolder'], 'Upload Subfolder', 100, true);
+		$uploadSubfolders = $this->parseCommaSeparatedSubfolders($input['upload_subfolder'] ?? null);
+
+		// Parse per-category comma-separated subfolders (subfolder_scanned_drawings, subfolder_cad, etc.)
+		/** @var array<string, string[]> $categorySubfolders */
+		$categorySubfolders = [];
+		foreach (self::DOCUMENT_FOLDERS as $key => $folderName) {
+			$categorySubfolders[$folderName] = $this->parseCommaSeparatedSubfolders($input['subfolder_' . $key] ?? null);
 		}
 
 		$segments = $this->buildBaseSegments($validated);
@@ -509,7 +513,8 @@ class ArchiveService {
 			$resolution,
 			$phaseNumber,
 			$uploadTargetLeaf,
-			$uploadSubfolder,
+			$uploadSubfolders,
+			$categorySubfolders,
 			$uploadedFiles,
 			$validated,
 			$targetRoot,
@@ -541,12 +546,25 @@ class ArchiveService {
 
 			$destinationFolder = $currentFolder;
 
-			// Always ensure all 5 standard document folders exist
+			// Always ensure all 5 standard document folders exist + any comma-separated subfolders
 			foreach (self::DOCUMENT_FOLDERS as $key => $folderName) {
 				$docFolders[$folderName] = $this->ensureFolder($destinationFolder, $folderName);
+				foreach ($categorySubfolders[$folderName] ?? [] as $subName) {
+					$this->ensureFolder($docFolders[$folderName], $subName);
+				}
 			}
 
-			// Stream uploaded files into their respective document folders (+ optional custom subfolder)
+			// Ensure legacy upload_subfolder(s) if provided for the legacy upload target
+			if (!empty($uploadSubfolders)) {
+				if (!isset($docFolders[$uploadTargetLeaf])) {
+					$docFolders[$uploadTargetLeaf] = $this->ensureFolder($destinationFolder, $uploadTargetLeaf);
+				}
+				foreach ($uploadSubfolders as $subName) {
+					$this->ensureFolder($docFolders[$uploadTargetLeaf], $subName);
+				}
+			}
+
+			// Stream uploaded files into their respective document folders (+ first subfolder if specified)
 			if (!empty($uploadedFiles)) {
 				foreach ($uploadedFiles as $fileInfo) {
 					$targetName = isset($fileInfo['target_folder']) && is_string($fileInfo['target_folder']) && $fileInfo['target_folder'] !== ''
@@ -560,11 +578,14 @@ class ArchiveService {
 					$targetUploadFolder = $baseFolder;
 					$folderLabel = $targetName;
 
-					$subRaw = $fileInfo['subfolder'] ?? $uploadSubfolder;
-					if (is_string($subRaw) && trim($subRaw) !== '') {
-						$cleanSub = $this->sanitizeSegment($subRaw, 'Subfolder', 100, true);
-						$targetUploadFolder = $this->ensureFolder($baseFolder, $cleanSub);
-						$folderLabel = $targetName . '/' . $cleanSub;
+					$fileSubs = isset($fileInfo['subfolder']) && is_string($fileInfo['subfolder']) && trim($fileInfo['subfolder']) !== ''
+						? $this->parseCommaSeparatedSubfolders($fileInfo['subfolder'])
+						: ($categorySubfolders[$targetName] ?? $uploadSubfolders);
+
+					if (!empty($fileSubs)) {
+						$primarySub = $fileSubs[0];
+						$targetUploadFolder = $this->ensureFolder($baseFolder, $primarySub);
+						$folderLabel = $targetName . '/' . $primarySub;
 					}
 
 					$saved = $this->streamUploadedFile($targetUploadFolder, $fileInfo);
@@ -1145,6 +1166,33 @@ class ArchiveService {
 		} catch (NotFoundException) {
 			$destinationFolder->newFile(self::METADATA_FILENAME, $json);
 		}
+	}
+
+	/**
+	 * Parse a comma-separated list of optional subfolder names, sanitizing and deduplicating each entry.
+	 *
+	 * @return string[]
+	 */
+	private function parseCommaSeparatedSubfolders(mixed $raw): array {
+		if (!is_string($raw) || trim($raw) === '') {
+			return [];
+		}
+		$parts = explode(',', $raw);
+		$result = [];
+		$seen = [];
+		foreach ($parts as $part) {
+			$trimmed = trim($part);
+			if ($trimmed === '') {
+				continue;
+			}
+			$clean = $this->sanitizeSegment($trimmed, 'Subfolder', 100, true);
+			$key = mb_strtolower($clean);
+			if (!isset($seen[$key])) {
+				$seen[$key] = true;
+				$result[] = $clean;
+			}
+		}
+		return $result;
 	}
 
 	private function sanitizeSegment(string $value, string $fieldName, int $maxLength, bool $required): string {

@@ -209,13 +209,13 @@
 								</div>
 
 								<label class="rhd-subfolder-inline">
-									<span class="rhd-sr-only">Optional subfolder for {{ cat.label }}</span>
+									<span class="rhd-sr-only">Optional subfolders for {{ cat.label }}</span>
 									<input
 										v-model="subfoldersByCategory[cat.key]"
 										type="text"
 										class="rhd-input-xs"
-										maxlength="100"
-										:placeholder="`Optional subfolder inside ${cat.label}`"
+										maxlength="300"
+										:placeholder="`Optional subfolders (comma-separated)`"
 									>
 								</label>
 							</div>
@@ -235,7 +235,7 @@
 									class="rhd-file-item"
 								>
 									<span class="rhd-file-item-meta">
-										<span class="rhd-folder-tag">{{ cat.label }}<template v-if="subfoldersByCategory[cat.key].trim()"> / {{ subfoldersByCategory[cat.key].trim() }}</template></span>
+										<!-- <span class="rhd-folder-tag">{{ cat.label }}<template v-if="subfoldersByCategory[cat.key].trim()"> / {{ subfoldersByCategory[cat.key].trim() }}</template></span> -->
 										<span>{{ file.name }} ({{ formatBytes(file.size) }})</span>
 									</span>
 									<button type="button" class="rhd-remove-file" @click="removeCategoryFile(cat.key, idx)">
@@ -856,16 +856,16 @@ const handleClose = () => {
 	justify-content: space-between;
 	align-items: center;
 	padding: 8px 12px;
-	background: #f0fdf4;
+	/* background: #f0fdf4; */
 	color: #14532d;
 	border: 1px solid #bbf7d0;
-	border-radius: 5px;
+	/* border-radius: 5px; */
 	font-size: 13px;
 }
 
 .rhd-remove-file {
 	padding: 3px 9px;
-	background: #ffe4e6;
+	/* background: #ffe4e6; */
 	border: 1px solid #fecdd3;
 	border-radius: 4px;
 	color: #be123c;
