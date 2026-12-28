@@ -22,8 +22,29 @@ use RuntimeException;
  * conflict resolution, metadata.json writing, RBAC-scoped search, and CSV export.
  */
 class ArchiveService {
-	public const LEAF_CORRESPONDENCE = 'Official Correspondence';
+	public const FOLDER_SCANNED_DRAWINGS = 'Scanned Drawings';
+	public const FOLDER_CAD = 'CAD';
+	public const FOLDER_BORELOGS_GEOTECH = 'Borelogs and Geotechnical';
+	public const FOLDER_ANALYSIS_FILES = 'Analysis Files';
+	public const FOLDER_CORRESPONDENCE = 'Official Correspondence';
+
+	// Legacy constants kept for backward compatibility with existing folders / OCS clients
+	public const LEAF_CORRESPONDENCE = self::FOLDER_CORRESPONDENCE;
 	public const LEAF_ATTACHMENTS = 'Attachment Documents';
+
+	/**
+	 * Ordered list of standard document folders created inside every bridge archive entry.
+	 *
+	 * @var array<string, string>
+	 */
+	public const DOCUMENT_FOLDERS = [
+		'scanned_drawings' => self::FOLDER_SCANNED_DRAWINGS,
+		'cad' => self::FOLDER_CAD,
+		'borelogs_geotech' => self::FOLDER_BORELOGS_GEOTECH,
+		'analysis_files' => self::FOLDER_ANALYSIS_FILES,
+		'correspondence' => self::FOLDER_CORRESPONDENCE,
+	];
+
 	public const METADATA_FILENAME = 'metadata.json';
 
 	public const EXECUTIVE_MOUNT = 'Archive 2026-~';
@@ -456,10 +477,11 @@ class ArchiveService {
 			}
 		}
 
-		// Upload target leaf folder selection
-		$uploadTargetLeaf = trim((string)($input['upload_target'] ?? self::LEAF_ATTACHMENTS));
-		if (!in_array($uploadTargetLeaf, [self::LEAF_ATTACHMENTS, self::LEAF_CORRESPONDENCE], true)) {
-			$uploadTargetLeaf = self::LEAF_ATTACHMENTS;
+		// Legacy upload target folder selection (used by OCS API or single-bucket uploads)
+		$allowedTargets = array_merge(array_values(self::DOCUMENT_FOLDERS), [self::LEAF_ATTACHMENTS]);
+		$uploadTargetLeaf = trim((string)($input['upload_target'] ?? self::FOLDER_SCANNED_DRAWINGS));
+		if (!in_array($uploadTargetLeaf, $allowedTargets, true)) {
+			$uploadTargetLeaf = self::FOLDER_SCANNED_DRAWINGS;
 		}
 		$uploadSubfolder = null;
 		if (isset($input['upload_subfolder']) && trim((string)$input['upload_subfolder']) !== '') {
@@ -477,8 +499,8 @@ class ArchiveService {
 
 		$savedFiles = [];
 		$destinationFolder = null;
-		$attachmentsFolder = null;
-		$correspondenceFolder = null;
+		/** @var array<string, Folder> $docFolders */
+		$docFolders = [];
 
 		$this->guardContext->runBypassed(function () use (
 			$userId,
@@ -494,8 +516,7 @@ class ArchiveService {
 			$relativePath,
 			&$savedFiles,
 			&$destinationFolder,
-			&$attachmentsFolder,
-			&$correspondenceFolder
+			&$docFolders
 		): void {
 			$userFolder = $this->rootFolder->getUserFolder($userId);
 
@@ -520,20 +541,35 @@ class ArchiveService {
 
 			$destinationFolder = $currentFolder;
 
-			// Always ensure mandatory leaf folders exist
-			$correspondenceFolder = $this->ensureFolder($destinationFolder, self::LEAF_CORRESPONDENCE);
-			$attachmentsFolder = $this->ensureFolder($destinationFolder, self::LEAF_ATTACHMENTS);
+			// Always ensure all 5 standard document folders exist
+			foreach (self::DOCUMENT_FOLDERS as $key => $folderName) {
+				$docFolders[$folderName] = $this->ensureFolder($destinationFolder, $folderName);
+			}
 
-			// Stream uploaded files into selected leaf folder (+ optional custom subfolder)
+			// Stream uploaded files into their respective document folders (+ optional custom subfolder)
 			if (!empty($uploadedFiles)) {
-				$leafFolder = ($uploadTargetLeaf === self::LEAF_CORRESPONDENCE) ? $correspondenceFolder : $attachmentsFolder;
-				$targetUploadFolder = $leafFolder;
-				if ($uploadSubfolder !== null) {
-					$targetUploadFolder = $this->ensureFolder($leafFolder, $uploadSubfolder);
-				}
-
 				foreach ($uploadedFiles as $fileInfo) {
-					$savedFiles[] = $this->streamUploadedFile($targetUploadFolder, $fileInfo);
+					$targetName = isset($fileInfo['target_folder']) && is_string($fileInfo['target_folder']) && $fileInfo['target_folder'] !== ''
+						? $fileInfo['target_folder']
+						: $uploadTargetLeaf;
+
+					if (!isset($docFolders[$targetName])) {
+						$docFolders[$targetName] = $this->ensureFolder($destinationFolder, $targetName);
+					}
+					$baseFolder = $docFolders[$targetName];
+					$targetUploadFolder = $baseFolder;
+					$folderLabel = $targetName;
+
+					$subRaw = $fileInfo['subfolder'] ?? $uploadSubfolder;
+					if (is_string($subRaw) && trim($subRaw) !== '') {
+						$cleanSub = $this->sanitizeSegment($subRaw, 'Subfolder', 100, true);
+						$targetUploadFolder = $this->ensureFolder($baseFolder, $cleanSub);
+						$folderLabel = $targetName . '/' . $cleanSub;
+					}
+
+					$saved = $this->streamUploadedFile($targetUploadFolder, $fileInfo);
+					$saved['folder'] = $folderLabel;
+					$savedFiles[] = $saved;
 				}
 			}
 
@@ -586,12 +622,13 @@ class ArchiveService {
 		$savedEntry = $this->entryMapper->upsert($entry);
 
 		$folderUrl = $this->buildFilesUrl($destinationFolder->getId(), '/' . $fullPath);
-		$attachmentsUrl = $attachmentsFolder instanceof Folder
-			? $this->buildFilesUrl($attachmentsFolder->getId(), '/' . $fullPath . '/' . self::LEAF_ATTACHMENTS)
-			: null;
-		$correspondenceUrl = $correspondenceFolder instanceof Folder
-			? $this->buildFilesUrl($correspondenceFolder->getId(), '/' . $fullPath . '/' . self::LEAF_CORRESPONDENCE)
-			: null;
+		$documentFolderUrls = [];
+		foreach (self::DOCUMENT_FOLDERS as $key => $folderName) {
+			$fNode = $docFolders[$folderName] ?? null;
+			$documentFolderUrls[$key] = $fNode instanceof Folder
+				? $this->buildFilesUrl($fNode->getId(), '/' . $fullPath . '/' . $folderName)
+				: $this->buildFilesUrl(null, '/' . $fullPath . '/' . $folderName);
+		}
 
 		return [
 			'status' => 'ok',
@@ -601,8 +638,8 @@ class ArchiveService {
 			'relative_path' => $relativePath,
 			'full_path' => '/' . $fullPath,
 			'folder_url' => $folderUrl,
-			'attachments_url' => $attachmentsUrl,
-			'correspondence_url' => $correspondenceUrl,
+			'document_folder_urls' => $documentFolderUrls,
+			'correspondence_url' => $documentFolderUrls['correspondence'] ?? null,
 			'uploaded_files' => $savedFiles,
 			'entry' => $savedEntry->jsonSerialize(),
 		];
@@ -694,9 +731,16 @@ class ArchiveService {
 		$scanned++;
 
 		$hasMeta = $folder->nodeExists(self::METADATA_FILENAME);
-		$hasLeaves = $folder->nodeExists(self::LEAF_CORRESPONDENCE) || $folder->nodeExists(self::LEAF_ATTACHMENTS);
+		$knownDocFolders = array_merge(array_values(self::DOCUMENT_FOLDERS), [self::LEAF_ATTACHMENTS]);
+		$hasDocFolders = false;
+		foreach ($knownDocFolders as $docFolderName) {
+			if ($folder->nodeExists($docFolderName)) {
+				$hasDocFolders = true;
+				break;
+			}
+		}
 
-		if ($relPath !== '' && ($hasMeta || $hasLeaves)) {
+		if ($relPath !== '' && ($hasMeta || $hasDocFolders)) {
 			$meta = null;
 			if ($hasMeta) {
 				try {
@@ -732,7 +776,7 @@ class ArchiveService {
 				continue;
 			}
 			$name = $child->getName();
-			if ($name === self::LEAF_CORRESPONDENCE || $name === self::LEAF_ATTACHMENTS || str_starts_with($name, '.')) {
+			if (in_array($name, $knownDocFolders, true) || str_starts_with($name, '.')) {
 				continue;
 			}
 			$childRel = $relPath === '' ? $name : ($relPath . '/' . $name);
@@ -855,8 +899,7 @@ class ArchiveService {
 		$mountPath = $mountMap[$root] ?? null;
 
 		$liveFileId = null;
-		$attachmentsFileId = null;
-		$correspondenceFileId = null;
+		$docFolderIds = [];
 		$fullPath = null;
 
 		if ($mountPath !== null) {
@@ -866,14 +909,16 @@ class ArchiveService {
 				$node = $userFolder->get($lookupPath);
 				if ($node instanceof Folder) {
 					$liveFileId = $node->getId();
-					try {
-						$att = $node->get(self::LEAF_ATTACHMENTS);
-						$attachmentsFileId = $att->getId();
-					} catch (NotFoundException) {
+					foreach (self::DOCUMENT_FOLDERS as $key => $folderName) {
+						try {
+							$sub = $node->get($folderName);
+							$docFolderIds[$key] = $sub->getId();
+						} catch (NotFoundException) {
+						}
 					}
 					try {
-						$corr = $node->get(self::LEAF_CORRESPONDENCE);
-						$correspondenceFileId = $corr->getId();
+						$legacyAtt = $node->get(self::LEAF_ATTACHMENTS);
+						$docFolderIds['legacy_attachments'] = $legacyAtt->getId();
 					} catch (NotFoundException) {
 					}
 				}
@@ -885,12 +930,21 @@ class ArchiveService {
 		$data['live_file_id'] = $liveFileId;
 		$data['full_path'] = $fullPath;
 		$data['folder_url'] = $fullPath !== null ? $this->buildFilesUrl($liveFileId, $fullPath) : null;
-		$data['attachments_url'] = $fullPath !== null
-			? $this->buildFilesUrl($attachmentsFileId, $fullPath . '/' . self::LEAF_ATTACHMENTS)
-			: null;
-		$data['correspondence_url'] = $fullPath !== null
-			? $this->buildFilesUrl($correspondenceFileId, $fullPath . '/' . self::LEAF_CORRESPONDENCE)
-			: null;
+
+		$documentFolderUrls = [];
+		if ($fullPath !== null) {
+			foreach (self::DOCUMENT_FOLDERS as $key => $folderName) {
+				if (isset($docFolderIds[$key])) {
+					$documentFolderUrls[$key] = $this->buildFilesUrl($docFolderIds[$key], $fullPath . '/' . $folderName);
+				}
+			}
+		}
+		$data['document_folder_urls'] = $documentFolderUrls;
+		$data['correspondence_url'] = $documentFolderUrls['correspondence']
+			?? ($fullPath !== null ? $this->buildFilesUrl(null, $fullPath . '/' . self::FOLDER_CORRESPONDENCE) : null);
+		$data['attachments_url'] = isset($docFolderIds['legacy_attachments']) && $fullPath !== null
+			? $this->buildFilesUrl($docFolderIds['legacy_attachments'], $fullPath . '/' . self::LEAF_ATTACHMENTS)
+			: ($documentFolderUrls['scanned_drawings'] ?? null);
 
 		return $data;
 	}
@@ -1041,7 +1095,12 @@ class ArchiveService {
 			'action' => $resolution,
 			'user' => $userId,
 			'timestamp_utc' => $nowIso,
-			'uploaded_files' => array_map(static fn (array $f): string => $f['saved_name'], $savedFiles),
+			'uploaded_files' => array_map(
+				static fn (array $f): string => isset($f['folder']) && $f['folder'] !== ''
+					? ($f['folder'] . '/' . $f['saved_name'])
+					: $f['saved_name'],
+				$savedFiles
+			),
 		];
 
 		$payload = [

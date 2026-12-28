@@ -148,21 +148,51 @@
 										New Tab
 									</a>
 									<a
-										v-if="row.attachments_url"
-										:href="row.attachments_url"
+										v-if="row.document_folder_urls?.scanned_drawings"
+										:href="row.document_folder_urls.scanned_drawings"
+										target="_blank"
+										rel="noopener noreferrer"
+										class="rhd-action-pill rhd-action-pill--sky"
+										title="Open Scanned Drawings in New Tab"
+									>
+										Drawings
+									</a>
+									<a
+										v-if="row.document_folder_urls?.cad"
+										:href="row.document_folder_urls.cad"
 										target="_blank"
 										rel="noopener noreferrer"
 										class="rhd-action-pill rhd-action-pill--teal"
-										title="Open Attachment Documents in New Tab"
+										title="Open CAD in New Tab"
 									>
-										Attachments
+										CAD
+									</a>
+									<a
+										v-if="row.document_folder_urls?.borelogs_geotech"
+										:href="row.document_folder_urls.borelogs_geotech"
+										target="_blank"
+										rel="noopener noreferrer"
+										class="rhd-action-pill rhd-action-pill--amber"
+										title="Open Borelogs and Geotechnical in New Tab"
+									>
+										Geotech
+									</a>
+									<a
+										v-if="row.document_folder_urls?.analysis_files"
+										:href="row.document_folder_urls.analysis_files"
+										target="_blank"
+										rel="noopener noreferrer"
+										class="rhd-action-pill rhd-action-pill--mint"
+										title="Open Analysis Files in New Tab"
+									>
+										Analysis
 									</a>
 									<a
 										v-if="row.correspondence_url"
 										:href="row.correspondence_url"
 										target="_blank"
 										rel="noopener noreferrer"
-										class="rhd-action-pill rhd-action-pill--amber"
+										class="rhd-action-pill rhd-action-pill--rose"
 										title="Open Official Correspondence in New Tab"
 									>
 										Correspondence
@@ -546,6 +576,16 @@ onMounted(async () => {
 	border: 1px solid transparent;
 }
 
+.rhd-action-pill--sky {
+	background: #f0f9ff;
+	color: #0369a1;
+	border-color: #bae6fd;
+}
+
+.rhd-action-pill--sky:hover {
+	background: #e0f2fe;
+}
+
 .rhd-action-pill--teal {
 	background: #f0fdfa;
 	color: #0f766e;
@@ -564,6 +604,26 @@ onMounted(async () => {
 
 .rhd-action-pill--amber:hover {
 	background: #fef3c7;
+}
+
+.rhd-action-pill--mint {
+	background: #f0fdf4;
+	color: #166534;
+	border-color: #bbf7d0;
+}
+
+.rhd-action-pill--mint:hover {
+	background: #dcfce7;
+}
+
+.rhd-action-pill--rose {
+	background: #fff1f2;
+	color: #9f1239;
+	border-color: #fecdd3;
+}
+
+.rhd-action-pill--rose:hover {
+	background: #ffe4e6;
 }
 
 .rhd-empty-state {

@@ -248,47 +248,78 @@ class ArchiveController extends Controller {
 	}
 
 	/**
-	 * Normalize single or multiple uploaded files from Nextcloud IRequest.
+	 * Normalize single or multiple uploaded files from Nextcloud IRequest,
+	 * supporting both per-category document folder keys and legacy `files`/`file`.
 	 *
-	 * @return array<int, array{name: string, tmp_name: string, error: int, size: int}>
+	 * @return array<int, array{name: string, tmp_name: string, error: int, size: int, target_folder?: string, subfolder?: string}>
 	 */
 	public static function extractUploadedFiles(IRequest $request): array {
 		$files = [];
-		$candidates = ['files', 'file'];
+		$params = $request->getParams();
 
-		foreach ($candidates as $key) {
+		// 1. Per-category uploads (files_scanned_drawings, files_cad, files_borelogs_geotech, files_analysis_files, files_correspondence)
+		foreach (ArchiveService::DOCUMENT_FOLDERS as $key => $folderName) {
+			$fieldKey = 'files_' . $key;
+			$raw = $request->getUploadedFile($fieldKey);
+			$subfolder = isset($params['subfolder_' . $key]) ? trim((string)$params['subfolder_' . $key]) : '';
+			self::appendNormalizedFiles($files, $raw, $folderName, $subfolder !== '' ? $subfolder : null);
+		}
+
+		// 2. Legacy single-bucket uploads (files / file) for OCS API compatibility
+		foreach (['files', 'file'] as $key) {
 			$raw = $request->getUploadedFile($key);
-			if (!is_array($raw) || empty($raw)) {
-				continue;
-			}
-
-			if (isset($raw['name']) && is_array($raw['name'])) {
-				$count = count($raw['name']);
-				for ($i = 0; $i < $count; $i++) {
-					$error = (int)($raw['error'][$i] ?? UPLOAD_ERR_NO_FILE);
-					if ($error === UPLOAD_ERR_NO_FILE) {
-						continue;
-					}
-					$files[] = [
-						'name' => (string)($raw['name'][$i] ?? 'upload.bin'),
-						'tmp_name' => (string)($raw['tmp_name'][$i] ?? ''),
-						'error' => $error,
-						'size' => (int)($raw['size'][$i] ?? 0),
-					];
-				}
-			} elseif (isset($raw['name']) && is_string($raw['name'])) {
-				$error = (int)($raw['error'] ?? UPLOAD_ERR_NO_FILE);
-				if ($error !== UPLOAD_ERR_NO_FILE) {
-					$files[] = [
-						'name' => $raw['name'],
-						'tmp_name' => (string)($raw['tmp_name'] ?? ''),
-						'error' => $error,
-						'size' => (int)($raw['size'] ?? 0),
-					];
-				}
-			}
+			self::appendNormalizedFiles($files, $raw, null, null);
 		}
 
 		return $files;
+	}
+
+	/**
+	 * @param array<int, array{name: string, tmp_name: string, error: int, size: int, target_folder?: string, subfolder?: string}> $files
+	 */
+	private static function appendNormalizedFiles(array &$files, mixed $raw, ?string $targetFolder, ?string $subfolder): void {
+		if (!is_array($raw) || empty($raw)) {
+			return;
+		}
+
+		if (isset($raw['name']) && is_array($raw['name'])) {
+			$count = count($raw['name']);
+			for ($i = 0; $i < $count; $i++) {
+				$error = (int)($raw['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+				if ($error === UPLOAD_ERR_NO_FILE) {
+					continue;
+				}
+				$entry = [
+					'name' => (string)($raw['name'][$i] ?? 'upload.bin'),
+					'tmp_name' => (string)($raw['tmp_name'][$i] ?? ''),
+					'error' => $error,
+					'size' => (int)($raw['size'][$i] ?? 0),
+				];
+				if ($targetFolder !== null) {
+					$entry['target_folder'] = $targetFolder;
+				}
+				if ($subfolder !== null) {
+					$entry['subfolder'] = $subfolder;
+				}
+				$files[] = $entry;
+			}
+		} elseif (isset($raw['name']) && is_string($raw['name'])) {
+			$error = (int)($raw['error'] ?? UPLOAD_ERR_NO_FILE);
+			if ($error !== UPLOAD_ERR_NO_FILE) {
+				$entry = [
+					'name' => $raw['name'],
+					'tmp_name' => (string)($raw['tmp_name'] ?? ''),
+					'error' => $error,
+					'size' => (int)($raw['size'] ?? 0),
+				];
+				if ($targetFolder !== null) {
+					$entry['target_folder'] = $targetFolder;
+				}
+				if ($subfolder !== null) {
+					$entry['subfolder'] = $subfolder;
+				}
+				$files[] = $entry;
+			}
+		}
 	}
 }

@@ -9,7 +9,7 @@
 			<div class="rhd-modal-header">
 				<h2>New Bridge Design Archive Entry</h2>
 				<p class="rhd-modal-subtitle">
-					Provision a standardized RHD Bridge Design folder tree with mandatory leaf folders, metadata.json, and search indexing.
+					Provision a standardized RHD Bridge Design folder tree with standard document folders, metadata.json, and search indexing.
 				</p>
 			</div>
 
@@ -25,10 +25,22 @@
 			<div v-else-if="step === 'done' && commitResult" class="rhd-success-panel">
 				<h3>Archive Entry Provisioned Successfully</h3>
 				<p class="rhd-path-code">{{ commitResult.full_path }}</p>
-				<p v-if="commitResult.uploaded_files?.length" class="rhd-hint">
-					Uploaded {{ commitResult.uploaded_files.length }} file(s):
-					{{ commitResult.uploaded_files.map((f) => f.saved_name).join(', ') }}
-				</p>
+				<div v-if="commitResult.uploaded_files?.length" class="rhd-uploaded-summary">
+					<span class="rhd-label-sm">Uploaded {{ commitResult.uploaded_files.length }} file(s):</span>
+					<ul class="rhd-file-list">
+						<li
+							v-for="(f, idx) in commitResult.uploaded_files"
+							:key="`${f.folder}-${f.saved_name}-${idx}`"
+							class="rhd-file-item"
+						>
+							<span class="rhd-file-item-meta">
+								<span v-if="f.folder" class="rhd-folder-tag">{{ f.folder }}</span>
+								<span>{{ f.saved_name }}</span>
+							</span>
+							<span class="rhd-file-size">{{ formatBytes(f.size) }}</span>
+						</li>
+					</ul>
+				</div>
 
 				<div class="rhd-modal-actions">
 					<NcButton type="primary" @click="openInCurrentTab(commitResult.folder_url)">
@@ -76,7 +88,7 @@
 						>
 						<div class="rhd-conflict-option-content">
 							<strong>Option 1 — Create New Phase Folder</strong>
-							<span>Creates a dedicated Phase subfolder with its own Official Correspondence, Attachment Documents, and metadata.json.</span>
+							<span>Creates a dedicated Phase subfolder with its own Scanned Drawings, CAD, Borelogs and Geotechnical, Analysis Files, Official Correspondence, and metadata.json.</span>
 							<div v-if="conflictChoice === 'new_phase'" class="rhd-inline-select">
 								<label for="rhd-new-phase-select">Select Phase:</label>
 								<select id="rhd-new-phase-select" v-model="selectedNewPhase" class="rhd-select-sm">
@@ -104,7 +116,7 @@
 						>
 						<div class="rhd-conflict-option-content">
 							<strong>Option 2 — Append to Existing Folder</strong>
-							<span>Ensures mandatory leaf folders exist, uploads any attached files, and updates metadata.json + search index.</span>
+							<span>Ensures all standard document folders exist, uploads any attached files into their selected folders, and updates metadata.json + search index.</span>
 							<div v-if="conflictChoice === 'append'" class="rhd-inline-select">
 								<label for="rhd-append-target-select">Target Folder:</label>
 								<select id="rhd-append-target-select" v-model="selectedAppendPhase" class="rhd-select-sm">
@@ -171,48 +183,68 @@
 					<code class="rhd-preview-path">{{ destinationPreview }}</code>
 				</div>
 
-				<!-- Multi-File Upload Section -->
+				<!-- Multi-Category Document Upload Section -->
 				<div class="rhd-upload-section">
 					<div class="rhd-upload-header">
-						<span class="rhd-label">Attach Files (Optional — streamed directly to archive storage)</span>
-					</div>
-					<div class="rhd-upload-grid">
-						<label class="rhd-field-label">
-							<span class="rhd-label-sm">Target Leaf Folder</span>
-							<select id="rhd-upload-target" v-model="uploadTarget" class="rhd-select-sm">
-								<option value="Attachment Documents">Attachment Documents (Default)</option>
-								<option value="Official Correspondence">Official Correspondence</option>
-							</select>
-						</label>
-
-						<label class="rhd-field-label">
-							<span class="rhd-label-sm">Optional Subfolder Inside Leaf</span>
-							<input
-								id="rhd-upload-subfolder"
-								v-model="uploadSubfolder"
-								type="text"
-								class="rhd-input-sm"
-								maxlength="100"
-								placeholder="e.g. CAD Drawings or Subsoil Report"
-							>
-						</label>
+						<span class="rhd-label">Upload Documents by Folder (Optional — streamed directly to archive storage)</span>
+						<span v-if="totalSelectedFiles > 0" class="rhd-total-pill">
+							{{ totalSelectedFiles }} file(s) queued
+						</span>
 					</div>
 
-					<div class="rhd-file-picker">
-						<input
-							ref="fileInputRef"
-							type="file"
-							multiple
-							@change="onFilesSelected"
+					<div class="rhd-category-rows">
+						<div
+							v-for="cat in documentCategories"
+							:key="cat.key"
+							class="rhd-category-row"
 						>
-					</div>
+							<div class="rhd-category-row-top">
+								<div class="rhd-category-title-wrap">
+									<span class="rhd-category-badge" :class="`rhd-category-badge--${cat.tone}`">
+										{{ cat.label }}
+									</span>
+									<span v-if="filesByCategory[cat.key].length > 0" class="rhd-count-pill">
+										{{ filesByCategory[cat.key].length }} file(s)
+									</span>
+								</div>
 
-					<ul v-if="selectedFiles.length > 0" class="rhd-file-list">
-						<li v-for="(file, idx) in selectedFiles" :key="`${file.name}-${idx}`" class="rhd-file-item">
-							<span>{{ file.name }} ({{ formatBytes(file.size) }})</span>
-							<button type="button" class="rhd-remove-file" @click="removeFile(idx)">Remove</button>
-						</li>
-					</ul>
+								<label class="rhd-subfolder-inline">
+									<span class="rhd-sr-only">Optional subfolder for {{ cat.label }}</span>
+									<input
+										v-model="subfoldersByCategory[cat.key]"
+										type="text"
+										class="rhd-input-xs"
+										maxlength="100"
+										:placeholder="`Optional subfolder inside ${cat.label}`"
+									>
+								</label>
+							</div>
+
+							<div class="rhd-file-picker">
+								<input
+									type="file"
+									multiple
+									@change="onCategoryFilesSelected(cat.key, $event)"
+								>
+							</div>
+
+							<ul v-if="filesByCategory[cat.key].length > 0" class="rhd-file-list">
+								<li
+									v-for="(file, idx) in filesByCategory[cat.key]"
+									:key="`${cat.key}-${file.name}-${idx}`"
+									class="rhd-file-item"
+								>
+									<span class="rhd-file-item-meta">
+										<span class="rhd-folder-tag">{{ cat.label }}<template v-if="subfoldersByCategory[cat.key].trim()"> / {{ subfoldersByCategory[cat.key].trim() }}</template></span>
+										<span>{{ file.name }} ({{ formatBytes(file.size) }})</span>
+									</span>
+									<button type="button" class="rhd-remove-file" @click="removeCategoryFile(cat.key, idx)">
+										Remove
+									</button>
+								</li>
+							</ul>
+						</div>
+					</div>
 				</div>
 
 				<div v-if="formError" class="rhd-error-box">{{ formError }}</div>
@@ -279,10 +311,33 @@ const form = ref({
 	struct_name: '',
 })
 
-const uploadTarget = ref('Attachment Documents')
-const uploadSubfolder = ref('')
-const selectedFiles = ref([])
-const fileInputRef = ref(null)
+const documentCategories = [
+	{ key: 'scanned_drawings', label: 'Scanned Drawings', tone: 'sky' },
+	{ key: 'cad', label: 'CAD', tone: 'teal' },
+	{ key: 'borelogs_geotech', label: 'Borelogs and Geotechnical', tone: 'amber' },
+	{ key: 'analysis_files', label: 'Analysis Files', tone: 'mint' },
+	{ key: 'correspondence', label: 'Official Correspondence', tone: 'rose' },
+]
+
+const filesByCategory = ref({
+	scanned_drawings: [],
+	cad: [],
+	borelogs_geotech: [],
+	analysis_files: [],
+	correspondence: [],
+})
+
+const subfoldersByCategory = ref({
+	scanned_drawings: '',
+	cad: '',
+	borelogs_geotech: '',
+	analysis_files: '',
+	correspondence: '',
+})
+
+const totalSelectedFiles = computed(() => {
+	return Object.values(filesByCategory.value).reduce((sum, list) => sum + list.length, 0)
+})
 
 const checkResult = ref(null)
 const conflictChoice = ref('new_phase')
@@ -346,16 +401,16 @@ onMounted(async () => {
 	}
 })
 
-const onFilesSelected = (event) => {
+const onCategoryFilesSelected = (categoryKey, event) => {
 	const files = Array.from(event.target.files || [])
-	selectedFiles.value = [...selectedFiles.value, ...files]
-	if (fileInputRef.value) {
-		fileInputRef.value.value = ''
+	if (files.length > 0) {
+		filesByCategory.value[categoryKey] = [...filesByCategory.value[categoryKey], ...files]
 	}
+	event.target.value = ''
 }
 
-const removeFile = (idx) => {
-	selectedFiles.value.splice(idx, 1)
+const removeCategoryFile = (categoryKey, idx) => {
+	filesByCategory.value[categoryKey].splice(idx, 1)
 }
 
 const formatBytes = (bytes) => {
@@ -432,12 +487,14 @@ const executeCommit = async (resolution, phaseNumber) => {
 	} else {
 		fd.delete('phase_number')
 	}
-	fd.set('upload_target', uploadTarget.value)
-	if (uploadSubfolder.value.trim()) {
-		fd.set('upload_subfolder', uploadSubfolder.value.trim())
-	}
-	for (const file of selectedFiles.value) {
-		fd.append('files[]', file, file.name)
+	for (const cat of documentCategories) {
+		const sub = (subfoldersByCategory.value[cat.key] || '').trim()
+		if (sub) {
+			fd.set(`subfolder_${cat.key}`, sub)
+		}
+		for (const file of filesByCategory.value[cat.key] || []) {
+			fd.append(`files_${cat.key}[]`, file, file.name)
+		}
 	}
 
 	const res = await axios.post(
@@ -552,16 +609,170 @@ const handleClose = () => {
 	gap: 14px;
 }
 
-.rhd-upload-grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 18px 20px;
+.rhd-upload-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
 }
 
-@media (max-width: 720px) {
-	.rhd-upload-grid {
-		grid-template-columns: 1fr;
-	}
+.rhd-total-pill {
+	padding: 3px 10px;
+	border-radius: 5px;
+	font-size: 12px;
+	font-weight: 600;
+	background: #dcfce7;
+	color: #166534;
+	border: 1px solid #86efac;
+}
+
+.rhd-category-rows {
+	display: flex;
+	flex-direction: column;
+}
+
+.rhd-category-row {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 14px 0;
+	border-bottom: 1px solid #e2e8f0;
+}
+
+.rhd-category-row:last-child {
+	border-bottom: none;
+	padding-bottom: 4px;
+}
+
+.rhd-category-row-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.rhd-category-title-wrap {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.rhd-category-badge {
+	display: inline-block;
+	padding: 4px 11px;
+	border-radius: 5px;
+	font-size: 13px;
+	font-weight: 600;
+	border: 1px solid transparent;
+}
+
+.rhd-category-badge--sky {
+	background: #e0f2fe;
+	color: #0369a1;
+	border-color: #7dd3fc;
+}
+
+.rhd-category-badge--teal {
+	background: #ccfbf1;
+	color: #115e59;
+	border-color: #5eead4;
+}
+
+.rhd-category-badge--amber {
+	background: #fef3c7;
+	color: #92400e;
+	border-color: #fcd34d;
+}
+
+.rhd-category-badge--mint {
+	background: #dcfce7;
+	color: #166534;
+	border-color: #86efac;
+}
+
+.rhd-category-badge--rose {
+	background: #ffe4e6;
+	color: #9f1239;
+	border-color: #fda4af;
+}
+
+.rhd-count-pill {
+	padding: 2px 8px;
+	border-radius: 4px;
+	font-size: 11px;
+	font-weight: 600;
+	background: #f1f5f9;
+	color: #334155;
+	border: 1px solid #cbd5e1;
+}
+
+.rhd-subfolder-inline {
+	flex: 1;
+	min-width: 220px;
+	max-width: 320px;
+	margin: 0;
+}
+
+.rhd-input-xs {
+	width: 100%;
+	height: 34px;
+	padding: 4px 10px;
+	border: 1px solid #cbd5e1;
+	border-radius: 5px;
+	background: #ffffff;
+	color: #0f172a;
+	font-size: 12px;
+	box-sizing: border-box;
+	color-scheme: light;
+}
+
+.rhd-input-xs:focus {
+	outline: none;
+	border-color: #0284c7;
+	box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+}
+
+.rhd-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.rhd-file-item-meta {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.rhd-folder-tag {
+	display: inline-block;
+	padding: 2px 7px;
+	border-radius: 4px;
+	font-size: 11px;
+	font-weight: 600;
+	background: #e0f2fe;
+	color: #0369a1;
+	border: 1px solid #bae6fd;
+}
+
+.rhd-file-size {
+	font-size: 12px;
+	color: #475569;
+}
+
+.rhd-uploaded-summary {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
 }
 
 .rhd-field-label {

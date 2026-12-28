@@ -79,12 +79,13 @@ class ArchiveGuardListener implements IEventListener {
 			return;
 		}
 
-		// Allow normal file/subfolder creation INSIDE Official Correspondence or Attachment Documents
+		// Allow normal file/subfolder creation INSIDE any standard document folder (or legacy Attachment Documents)
+		$allowedDocFolders = array_merge(array_values(ArchiveService::DOCUMENT_FOLDERS), [ArchiveService::LEAF_ATTACHMENTS]);
 		$segments = explode('/', $relPath);
 		// Remove the node itself to inspect its parent chain
 		array_pop($segments);
 		foreach ($segments as $seg) {
-			if ($seg === ArchiveService::LEAF_CORRESPONDENCE || $seg === ArchiveService::LEAF_ATTACHMENTS) {
+			if (in_array($seg, $allowedDocFolders, true)) {
 				return;
 			}
 		}
@@ -92,7 +93,7 @@ class ArchiveGuardListener implements IEventListener {
 		throw new ForbiddenException(
 			'Direct creation inside the RHD Bridge Design Archive hierarchy is restricted. ' .
 			'Please use "+ New -> New Bridge Archive Entry" to provision standardized folders, ' .
-			'or upload files inside "Attachment Documents" or "Official Correspondence".',
+			'or upload files inside one of the standard document folders (Scanned Drawings, CAD, Borelogs and Geotechnical, Analysis Files, Official Correspondence).',
 			false
 		);
 	}
